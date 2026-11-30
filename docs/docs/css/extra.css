@@ -1,0 +1,14 @@
+table th, table td {
+    background: rgba(131, 122, 122, 0.051);
+    min-width: 180px;
+}
+
+.md-typeset .tagline {
+  margin-top: -1.2em;
+  padding: 0.1em 0 0.1em 0.75em;
+  border-left: 0.25rem solid var(--md-accent-fg-color);
+  font-size: 1.3em;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--md-typeset-a-color);
+}
