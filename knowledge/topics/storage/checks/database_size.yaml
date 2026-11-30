@@ -1,0 +1,30 @@
+---
+name: Database size
+description: Shows the on-disk size of databases in the PostgreSQL cluster.
+result: snapshot
+guidance:
+  use_when:
+    - PostgreSQL storage usage is growing.
+    - Identifying which database accounts for cluster disk usage.
+  inspect:
+    - Databases that dominate storage or grow rapidly between snapshots.
+  related:
+    - storage.cluster_size
+    - storage.largest_tables
+columns:
+  database_name: Database represented by the row.
+  size: Human-readable on-disk database size.
+parameters:
+  database:
+    type: string
+    default: null
+    description: Database name to filter by; null returns all databases.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT datname AS database_name
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_database_size(datname)) AS size
+        FROM pg_catalog.pg_database
+       WHERE datname = COALESCE(@database, datname)
+       ORDER BY pg_catalog.pg_database_size(datname) DESC;

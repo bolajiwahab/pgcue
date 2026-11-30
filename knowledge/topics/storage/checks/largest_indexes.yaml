@@ -1,0 +1,47 @@
+---
+name: Largest indexes
+description: Selects user indexes by estimated pages, then reports their on-disk sizes.
+result: snapshot
+guidance:
+  use_when:
+    - Index storage is growing or dominates a database's footprint.
+    - Prioritizing large indexes for usage and duplication review.
+  inspect:
+    - Large indexes with low scan counts over a representative statistics period.
+    - Large indexes that overlap entries reported by duplicate-index checks.
+  related:
+    - storage.largest_tables
+columns:
+  index_name: Index represented by the row.
+  index_scans: Index scans initiated since statistics were reset.
+  index_size: Human-readable on-disk index size.
+  index_size_bytes: On-disk index size in bytes.
+  schema_name: Schema containing the index.
+  table_name: Table indexed by the index.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of indexes to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH candidates AS MATERIALIZED (
+          SELECT s.schemaname AS schema_name, s.relname AS table_name,
+                 s.indexrelname AS index_name, s.idx_scan AS index_scans, s.indexrelid
+          FROM pg_catalog.pg_stat_user_indexes AS s
+          JOIN pg_catalog.pg_class AS c ON c.oid = s.indexrelid
+          ORDER BY c.relpages DESC, s.schemaname, s.indexrelname
+          LIMIT @limit
+      ), sizes AS MATERIALIZED (
+          SELECT schema_name, table_name, index_name, index_scans,
+                 pg_catalog.pg_relation_size(indexrelid) AS index_size_bytes
+          FROM candidates
+      )
+      SELECT schema_name, table_name, index_name, index_scans, index_size_bytes,
+             pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
+      FROM sizes
+      ORDER BY index_size_bytes DESC, schema_name, index_name;

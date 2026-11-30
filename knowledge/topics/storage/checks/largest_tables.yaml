@@ -1,0 +1,44 @@
+---
+name: Largest tables
+description: Selects user tables by estimated heap pages, then reports their total relation sizes.
+result: snapshot
+guidance:
+  use_when:
+    - A database is consuming more storage than expected.
+    - Identifying where table and index storage is concentrated.
+  inspect:
+    - Tables with unusually large total or index sizes.
+    - Large tables that also accumulate dead tuples.
+  related:
+    - storage.table_size
+columns:
+  schema_name: Schema containing the table.
+  table_name: Table represented by the row.
+  total_bytes: Total table, index, and TOAST size in bytes.
+  total_size: Human-readable total table, index, and TOAST size.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of tables to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH candidates AS MATERIALIZED (
+          SELECT c.oid, n.nspname AS schema_name, c.relname AS table_name
+          FROM pg_catalog.pg_class AS c
+          JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'm')
+            AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          ORDER BY c.relpages DESC, n.nspname, c.relname
+          LIMIT @limit
+      ), sizes AS MATERIALIZED (
+          SELECT schema_name, table_name, pg_catalog.pg_total_relation_size(oid) AS total_bytes
+          FROM candidates
+      )
+      SELECT schema_name, table_name, total_bytes, pg_catalog.pg_size_pretty(total_bytes) AS total_size
+      FROM sizes
+      ORDER BY total_bytes DESC, schema_name, table_name;

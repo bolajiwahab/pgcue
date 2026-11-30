@@ -1,0 +1,46 @@
+---
+name: Table size
+description: Shows the table, index, and total size of a PostgreSQL table.
+result: snapshot
+guidance:
+  use_when:
+    - Investigating the storage footprint of a known table.
+    - Comparing table data size with its index size.
+  inspect:
+    - Index storage that is unexpectedly large relative to table data.
+    - Size changes between observations.
+  related:
+    - storage.largest_tables
+columns:
+  indexes_size: Human-readable combined size of the table's indexes.
+  schema_name: Schema containing the table.
+  table_name: Table represented by the row.
+  table_size: Human-readable size of the table's main fork.
+  total_bytes: Total table, index, and TOAST size in bytes.
+  total_size: Human-readable total table, index, and TOAST size.
+parameters:
+  schema:
+    type: string
+    required: true
+    description: Schema containing the table.
+  table:
+    type: string
+    required: true
+    description: Table name.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH sizes AS MATERIALIZED (
+          SELECT pg_catalog.pg_total_relation_size(relation) AS total_bytes,
+                 pg_catalog.pg_relation_size(relation) AS table_bytes,
+                 pg_catalog.pg_indexes_size(relation) AS index_bytes
+          FROM (
+              SELECT pg_catalog.format('%I.%I', @schema::text, @table::text)::pg_catalog.regclass AS relation
+          ) AS target
+      )
+      SELECT @schema::text AS schema_name, @table::text AS table_name,
+             total_bytes, pg_catalog.pg_size_pretty(total_bytes) AS total_size,
+             pg_catalog.pg_size_pretty(table_bytes) AS table_size,
+             pg_catalog.pg_size_pretty(index_bytes) AS indexes_size
+      FROM sizes;
