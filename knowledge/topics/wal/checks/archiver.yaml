@@ -11,7 +11,6 @@ guidance:
     - Counter changes relative to the statistics reset time.
   related:
     - wal.statistics
-    - replication.slot_retention
 columns:
   archived_count: WAL files successfully archived since statistics were reset.
   failed_count: Failed archive attempts since statistics were reset.

@@ -11,8 +11,6 @@ guidance:
     - The statistics reset time before interpreting cumulative values.
   related:
     - wal.archiver
-    - replication.slot_retention
-    - io.background_writer
 columns:
   stats_reset: Time at which WAL statistics were last reset.
   wal_buffer_full_events: Times WAL data had to be written because WAL buffers were full.
