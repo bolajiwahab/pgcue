@@ -1,0 +1,23 @@
+---
+name: Cluster size
+description: Shows the on-disk size of the postgres cluster.
+result: snapshot
+guidance:
+  use_when:
+    - PostgreSQL storage usage is growing.
+    - Establishing the total database footprint before investigating further.
+  inspect:
+    - The current cluster size and its change between snapshots.
+  related:
+    - storage.database_size
+    - storage.largest_tables
+columns:
+  cluster_name: Configured PostgreSQL cluster name, or UNSET.
+  total_cluster_size: Human-readable sum of all tablespace sizes.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT COALESCE(NULLIF(pg_catalog.current_setting('cluster_name'), ''), 'UNSET') AS cluster_name
+           , pg_catalog.pg_size_pretty(pg_catalog.sum(pg_catalog.pg_tablespace_size(oid))) AS total_cluster_size
+        FROM pg_catalog.pg_tablespace;

@@ -1,0 +1,11 @@
+---
+name: Storage
+description: Cluster, database, table, and index sizes.
+overview: |-
+  PostgreSQL storage includes table data, indexes, TOAST data, and other
+  relation forks. Database and cluster totals help locate growth before
+  table-level checks identify which objects account for it.
+key_concepts:
+  - Total table size includes indexes and TOAST storage.
+  - Filesystem usage can exceed the sum of user-visible relation sizes.
+  - Compare snapshots over time to understand growth.
