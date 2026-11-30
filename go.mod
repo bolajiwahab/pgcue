@@ -51,5 +51,6 @@ require (
 
 tool (
 	github.com/vladopajic/go-test-coverage/v2
+	golang.org/x/tools/cmd/deadcode
 	golang.org/x/vuln/cmd/govulncheck
 )

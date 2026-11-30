@@ -30,6 +30,7 @@ jobs:
         target:
           - fmt-check
           - lint
+          - deadcode
           - tidy-check
           # - docs-check
           - vulncheck

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	timeoutEnv          = "pgcue_TIMEOUT"
+	timeoutEnv          = "PGCUE_TIMEOUT"
 	timeoutFlag         = "--timeout"
 	outputFlag          = "--output"
 	dsnFlag             = "--dsn"

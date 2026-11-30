@@ -66,7 +66,7 @@ func connectPostgres(t *testing.T, dsn string) *pgx.Conn {
 	defer cancel()
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
-		t.Fatalf("connect to PostgreSQL using pgcue_TEST_DSN: %v", err)
+		t.Fatalf("connect to PostgreSQL using PGCUE_TEST_DSN: %v", err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), postgresTimeout)
