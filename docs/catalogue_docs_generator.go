@@ -25,9 +25,6 @@ const (
 	helpEnd   = "<!-- End of the command help. -->"
 )
 
-// The site uses the new name ahead of the binary rename.
-var siteName = strings.NewReplacer("pgcue", "pgcue", "pgcue", "PGCUE")
-
 func main() {
 	if err := generate(); err != nil {
 		fmt.Fprintln(os.Stderr, "docs:", err)
@@ -59,7 +56,7 @@ func generate() error {
 		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 			return err
 		}
-		if err := os.WriteFile(file, []byte(siteName.Replace(content)), 0o600); err != nil {
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			return err
 		}
 	}

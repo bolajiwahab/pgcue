@@ -2,7 +2,7 @@
 
 # Checks
 
-Every check that ships with pgdeck, by topic.
+Every check that ships with pgcue, by topic.
 
 ## Database activity { #activity }
 

@@ -45,7 +45,7 @@ Current state at execution time.
 
 ## Privileges
 
-Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgdeck warns that results may be incomplete.
+Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
 
 ## Compatibility
 

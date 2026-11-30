@@ -2,7 +2,7 @@
 
 # Investigations
 
-Every investigation that ships with pgdeck. [Running investigations](../running-investigations.md) explains how to run one.
+Every investigation that ships with pgcue. [Running investigations](../running-investigations.md) explains how to run one.
 
 | Investigation | What it does |
 | --- | --- |

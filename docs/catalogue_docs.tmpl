@@ -3,7 +3,7 @@
 {{end}}
 {{define "checks"}}{{template "notice"}}# Checks
 
-Every check that ships with pgdeck, by topic.
+Every check that ships with pgcue, by topic.
 {{range .Topics}}
 ## {{.Name}} { #{{.ID}} }
 
@@ -15,7 +15,7 @@ Every check that ships with pgdeck, by topic.
 {{end}}{{end}}{{end}}
 {{define "investigations"}}{{template "notice"}}# Investigations
 
-Every investigation that ships with pgdeck. [Running investigations](../running-investigations.md) explains how to run one.
+Every investigation that ships with pgcue. [Running investigations](../running-investigations.md) explains how to run one.
 
 | Investigation | What it does |
 | --- | --- |
@@ -57,7 +57,7 @@ $ {{command .}}
 {{end}}{{end}}{{if .RequiresMonitor}}
 ## Privileges
 
-Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgdeck warns that results may be incomplete.
+Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
 {{end}}
 ## Compatibility
 
@@ -78,8 +78,8 @@ Without membership of `pg_monitor`, other sessions' query text and statistics ma
 {{.Description}}
 
 ```console
-$ pgdeck investigate {{.ID}}
-$ pgdeck run {{.ID}}
+$ pgcue investigate {{.ID}}
+$ pgcue run {{.ID}}
 ```
 
 ## Steps

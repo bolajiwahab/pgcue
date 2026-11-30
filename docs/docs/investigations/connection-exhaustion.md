@@ -7,8 +7,8 @@
 Investigate reports that applications cannot obtain database connections.
 
 ```console
-$ pgdeck investigate connection-exhaustion
-$ pgdeck run connection-exhaustion
+$ pgcue investigate connection-exhaustion
+$ pgcue run connection-exhaustion
 ```
 
 ## Steps
