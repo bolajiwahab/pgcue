@@ -18,7 +18,7 @@ services:
       - /var/lib/postgresql
 
   tests:
-    image: ${pgcue_TEST_IMAGE_REPOSITORY:-pgcue-tests}:test
+    image: ${PGCUE_TEST_IMAGE_REPOSITORY:-pgcue-tests}:test
     build:
       context: ../..
       dockerfile: Dockerfile

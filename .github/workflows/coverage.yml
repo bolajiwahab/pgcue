@@ -54,7 +54,7 @@ jobs:
         run: make coverage
         env:
           PG_MAJOR_VERSION: 14
-          pgcue_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}
+          PGCUE_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}
 
       - name: Check coverage
         uses: vladopajic/go-test-coverage@6890500b00a7e5862e54662c04ea9fa7c799ce1e  # v2.23.0

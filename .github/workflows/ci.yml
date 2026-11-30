@@ -179,4 +179,4 @@ jobs:
         run: make test-integration
         env:
           PG_MAJOR_VERSION: ${{ matrix.postgresql }}
-          pgcue_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}
+          PGCUE_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}
