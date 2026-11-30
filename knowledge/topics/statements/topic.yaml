@@ -1,0 +1,13 @@
+---
+name: Statements
+description: Statement workload and query performance.
+overview: |-
+  PostgreSQL can collect normalized statement statistics through the
+  pg_stat_statements extension. Its counters aggregate executions over time,
+  helping relate frequency, total cost, and average cost without retaining
+  every individual execution.
+key_concepts:
+  - Statement statistics are cumulative from their reset time.
+  - A high total time can come from frequent calls or individually slow calls.
+  - Normalized query text replaces literal values and may represent many executions.
+  - Statistics complement application traces rather than replacing them.
