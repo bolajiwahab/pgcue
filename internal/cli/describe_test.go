@@ -47,12 +47,12 @@ func TestDescribeDocuments(t *testing.T) {
 		want []string
 	}{
 		{[]string{"describe", "wal"}, []string{
-			"Write-ahead log", "WAL generation and WAL retention", "Key concepts:", "Investigations:", "wal-disk-growth",
+			"Write-ahead log", "WAL generation and WAL retention", "Key concepts:",
 		}},
 		{[]string{"topic", "wal"}, []string{"Write-ahead log", "Related checks:", "wal.statistics"}},
-		{[]string{"describe", "slow-database"}, []string{
-			"Slow database or requests", "Find frequently executed statements", "Run: pgcue run statements.top",
-			"Run the complete investigation:\n  pgcue investigate slow-database",
+		{[]string{"describe", "connection-exhaustion"}, []string{
+			"Connection exhaustion", "See how current connections are distributed by application, user, and state", "Run: pgcue run activity.connections",
+			"Run the complete investigation:\n  pgcue investigate connection-exhaustion",
 		}},
 	} {
 		t.Run(strings.Join(test.args, " "), func(t *testing.T) {

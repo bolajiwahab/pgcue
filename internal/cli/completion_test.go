@@ -40,20 +40,20 @@ func TestCompletionCandidates(t *testing.T) {
 		{[]string{"run", "storage.table_s"}, "storage.table_size\n"},
 		{[]string{"sql", "storage.table_s"}, "storage.table_size\n"},
 		{[]string{"describe", "statements"}, "statements\nstatements.top\n"},
-		{[]string{"topic", "va"}, "vacuum\n"},
-		{[]string{"investigate", "slow"}, "slow-database\n"},
+		{[]string{"topic", "sto"}, "storage\n"},
+		{[]string{"investigate", "connection"}, "connection-exhaustion\n"},
 		{[]string{"completion", ""}, "bash\nfish\nzsh\n"},
 		{[]string{"doctor", "--"}, dsnFlag + "\n" + timeoutFlag + "\n"},
 		{[]string{"list", "--"}, availableFlag + "\n"},
 		{[]string{"list", availableFlag, "--"}, dsnFlag + "\n" + timeoutFlag + "\n"},
-		{[]string{"investigate", "slow-database", "--"}, dsnFlag + "\n" + timeoutFlag + "\n"},
+		{[]string{"investigate", "connection-exhaustion", "--"}, dsnFlag + "\n" + timeoutFlag + "\n"},
 		{[]string{dsnFlag, "local", "--t"}, timeoutFlag + "\n"},
 		{
 			[]string{"run", "storage.table_size", "--"},
 			countFlag + "\n" + dsnFlag + "\n" + outputFlag + "\n--schema\n--table\n" + timeoutFlag + "\n" + watchFlag + "\n",
 		},
 		{[]string{"run", "activity.connections", outputFlag, "j"}, "json\n"},
-		{[]string{"run", "slow-database", outputFlag + "=t"}, outputFlag + "=table\n"},
+		{[]string{"run", "connection-exhaustion", outputFlag + "=t"}, outputFlag + "=table\n"},
 		{[]string{"run", "storage.table_size", "--schema=public", "--ta"}, "--table\n"},
 		{[]string{"run", "storage.table_size", "--schema", "public", "--ta"}, "--table\n"},
 		{[]string{"run", "storage.table_size", "--schema", "", "--ta"}, "--table\n"},
@@ -69,7 +69,7 @@ func TestCompletionCandidates(t *testing.T) {
 		{[]string{"run", "storage.table_size", "--unknown=x", ""}, ""},
 		{[]string{"run", "storage.table_size", "--schema", outputFlag, "j"}, ""},
 		{[]string{"doctor", outputFlag + "="}, ""},
-		{[]string{"investigate", "slow-database", watchFlag}, ""},
+		{[]string{"investigate", "connection-exhaustion", watchFlag}, ""},
 	} {
 		t.Run(strings.Join(append([]string{"pgcue"}, test.args...), " "), func(t *testing.T) {
 			app, out, _ := testApp(t, "")

@@ -44,7 +44,7 @@ func TestInvalidCommands(t *testing.T) {
 		{"argument after options", []string{"doctor", dsnFlag, "x", "extra"}, `unexpected argument "extra"`},
 		{"investigation options without ID", []string{"investigate", dsnFlag, "x"}, "usage: pgcue investigate"},
 		{"unknown investigation", []string{"investigate", "missing"}, `unknown investigation "missing"`},
-		{"unknown investigation option", []string{"investigate", "slow-database", "--unknown"}, `unknown option "--unknown"`},
+		{"unknown investigation option", []string{"investigate", "connection-exhaustion", "--unknown"}, `unknown option "--unknown"`},
 		{
 			"missing parameter as flag",
 			[]string{"run", "storage.table_size", dsnFlag, invalidDSN},
@@ -156,7 +156,7 @@ func TestInvalidOutputFormat(t *testing.T) {
 			dsnFlag + "=" + invalidDSN,
 		},
 		{
-			"run", "slow-database",
+			"run", "connection-exhaustion",
 			outputFlag + "=xml",
 			dsnFlag + "=" + invalidDSN,
 		},
@@ -249,7 +249,7 @@ func TestOfflineWriteErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{"list"},
 		{"describe", "storage.table_size"},
-		{"describe", "slow-database"},
+		{"describe", "connection-exhaustion"},
 		{"sql", "storage.table_size"},
 		{"find", "dynamic"},
 		{"investigate"},

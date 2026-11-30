@@ -1,0 +1,113 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":disableDependencyDashboard",
+    ":maintainLockFilesWeekly",
+    ":enablePreCommit"
+  ],
+  "description": "Schedule dependency updates weekly on Saturday",
+  "schedule": ["on saturday"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["on saturday"]
+  },
+  // Wait a week after a release before proposing it. Updates without a release
+  // timestamp, such as images on some registries, are not held back.
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  // Remove PR creation limits
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "branchConcurrentLimit": 0,
+  // Keep go.mod and go.sum tidy. Renovate skips tidying a major update unless it
+  // also rewrites the import paths, such as go.yaml.in/yaml/v3 to /v4.
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update images that pre-commit hooks run, pinned by digest, such as hadolint",
+      "managerFilePatterns": [
+        "/(^|/)\\.pre-commit-config\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>[a-z0-9][a-z0-9.-]*(?:/[a-z0-9._-]+)+):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update GoReleaser in .tool-versions, which the asdf manager does not support",
+      "managerFilePatterns": [
+        "/(^|/)\\.tool-versions$/"
+      ],
+      "matchStrings": [
+        "(^|\\n)goreleaser (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "goreleaser/goreleaser",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the Dockerfile's images pinned to manifest digests",
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true
+    },
+    {
+      "description": "Group dependencies declared in the Dockerfile",
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["Dockerfile"],
+      "groupName": "docker updates",
+      "groupSlug": "docker-updates"
+    },
+    {
+      "description": "Group the base image of the published image; its updates are fixes that trigger a release",
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["Dockerfile"],
+      "matchDepNames": ["alpine"],
+      "groupName": "runtime images",
+      "groupSlug": "runtime-images",
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "docker"
+    },
+    {
+      "description": "Group Go modules; they are built into the binary, so their updates are fixes that trigger a release",
+      "matchManagers": ["gomod"],
+      "groupName": "go modules",
+      "groupSlug": "go-modules",
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Move the Go toolchain together across the build image, .tool-versions and go.mod; it builds the binary, so its updates are fixes that trigger a release",
+      "matchDepNames": ["golang", "go"],
+      "groupName": "go toolchain",
+      "groupSlug": "go-toolchain",
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Group Python release and tooling dependencies; their updates do not trigger a release",
+      "matchManagers": ["pep621"],
+      "groupName": "python updates",
+      "groupSlug": "python-updates",
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Group pre-commit hooks and the images they run",
+      "matchFileNames": [".pre-commit-config.yaml"],
+      "groupName": "pre-commit updates",
+      "groupSlug": "pre-commit-updates"
+    },
+    {
+      "description": "Group dependencies declared in GitHub Actions workflows",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions updates",
+      "groupSlug": "github-actions-updates",
+      "pinDigests": true
+    }
+  ]
+}

@@ -12,7 +12,6 @@ guidance:
     - Low cache hit percentages or substantial temporary data writes.
   related:
     - activity.long_transactions
-    - locks.blocking
 columns:
   calls: Number of times the normalized statement was executed.
   datname: Database in which the statement was executed.

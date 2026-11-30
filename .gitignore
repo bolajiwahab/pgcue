@@ -1,0 +1,8 @@
+/pgcue
+/coverage.out
+/dist/
+.venv/
+trivy-*-results*.sarif
+zizmor-results.sarif
+.trivycache/
+/docs/site/

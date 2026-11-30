@@ -1,7 +1,7 @@
 ---
 name: Connection exhaustion
 description: Investigate reports that applications cannot obtain database connections.
-topics: [activity, locks]
+topics: [activity]
 steps:
   - check: activity.connections
     reason: See how current connections are distributed by application, user, and state.
