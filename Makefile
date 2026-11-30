@@ -1,7 +1,7 @@
 PG_MAJOR_VERSION ?= 14
 export PG_MAJOR_VERSION
 
-.PHONY: build fmt fmt-check lint test-unit test-integration vulncheck tidy tidy-check docs docs-serve docs-check pre-commit coverage check release-check snapshot release release-preview check-coverage
+.PHONY: build fmt fmt-check lint deadcode test-unit test-integration vulncheck tidy tidy-check docs docs-serve docs-check pre-commit coverage check release-check snapshot release release-preview check-coverage
 
 build:
 	go build ./cmd/pgcue
@@ -14,6 +14,13 @@ fmt-check:
 
 lint:
 	golangci-lint run
+
+deadcode:
+	@findings=$$(go tool deadcode -test ./...) || exit $$?; \
+	if [ -n "$$findings" ]; then \
+		printf '%s\n' "$$findings"; \
+		exit 1; \
+	fi
 
 test-unit:
 	go test -short ./...
@@ -52,7 +59,7 @@ coverage:
 check-coverage: coverage
 	go tool go-test-coverage --config=.testcoverage.yml
 
-check: fmt-check lint vulncheck pre-commit test-integration
+check: fmt-check lint deadcode vulncheck pre-commit test-integration
 
 release-check:
 	goreleaser check
