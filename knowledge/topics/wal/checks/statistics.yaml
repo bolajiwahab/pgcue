@@ -1,0 +1,56 @@
+---
+name: WAL statistics
+description: Shows cumulative write-ahead log generation and write statistics.
+result: cumulative
+guidance:
+  use_when:
+    - Investigating WAL volume, write pressure, or replication bandwidth.
+    - Comparing WAL generation between observations.
+  inspect:
+    - Rapid growth in WAL bytes or full WAL buffer events.
+    - The statistics reset time before interpreting cumulative values.
+  related:
+    - wal.archiver
+    - replication.slot_retention
+    - io.background_writer
+columns:
+  stats_reset: Time at which WAL statistics were last reset.
+  wal_buffer_full_events: Times WAL data had to be written because WAL buffers were full.
+  wal_bytes: Total bytes of WAL generated.
+  wal_bytes_pretty: Human-readable total WAL generated.
+  wal_full_page_images: Full-page images written to WAL.
+  wal_records: WAL records generated.
+  wal_sync_time_ms: Time spent synchronizing WAL files through PostgreSQL 17; null on PostgreSQL 18.
+  wal_syncs: WAL file synchronization operations through PostgreSQL 17; null on PostgreSQL 18.
+  wal_write_time_ms: Time spent writing WAL files through PostgreSQL 17; null on PostgreSQL 18.
+  wal_writes: WAL file write operations through PostgreSQL 17; null on PostgreSQL 18.
+sql:
+  - requires:
+      postgresql: "18"
+    statement: |
+      SELECT wal_records
+           , wal_fpi AS wal_full_page_images
+           , wal_bytes
+           , pg_catalog.pg_size_pretty(wal_bytes) AS wal_bytes_pretty
+           , wal_buffers_full AS wal_buffer_full_events
+           , NULL::bigint AS wal_writes
+           , NULL::bigint AS wal_syncs
+           , NULL::double precision AS wal_write_time_ms
+           , NULL::double precision AS wal_sync_time_ms
+           , stats_reset
+        FROM pg_catalog.pg_stat_wal;
+
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT wal_records
+           , wal_fpi AS wal_full_page_images
+           , wal_bytes
+           , pg_catalog.pg_size_pretty(wal_bytes) AS wal_bytes_pretty
+           , wal_buffers_full AS wal_buffer_full_events
+           , wal_write AS wal_writes
+           , wal_sync AS wal_syncs
+           , wal_write_time AS wal_write_time_ms
+           , wal_sync_time AS wal_sync_time_ms
+           , stats_reset
+        FROM pg_catalog.pg_stat_wal;
