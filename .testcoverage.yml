@@ -1,0 +1,18 @@
+---
+# go-test-coverage configuration: https://github.com/vladopajic/go-test-coverage
+# make coverage writes the profile from the integration test run.
+profile: coverage.out
+
+# Every statement is covered: new code gets a test, or is removed if it cannot run.
+# The report lists only the files and packages below their threshold.
+threshold:
+  file: 100
+  package: 100
+  total: 100
+
+exclude:
+  # Excludes the body of `if err != nil { return err }`, which only passes an error on.
+  single-return-error-checks: true
+  paths:
+    # Test helpers, not pgcue code.
+    - ^internal/testutil

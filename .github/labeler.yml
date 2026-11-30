@@ -1,0 +1,39 @@
+---
+# Type labels match the conventional commit type at the start of a pull request
+# title, such as "feat:" or "fix(deps):", the same types GoReleaser groups the
+# release notes by.
+chore:
+  - '/^chore(\(.+\))?:/'
+
+documentation:
+  - '/^docs?(\(.+\))?:/'
+
+bug:
+  - '/^(fix(\(.+\))?:|\[Bug\])/'
+
+config:
+  - "/(config)/i"
+
+# Performance improvements, such as "perf:", are listed with features.
+enhancement:
+  - '/^((feat|perf)(\(.+\))?!?:|\[Feature\])/'
+
+ci:
+  - '/^(ci|build)(\(.+\))?:/'
+
+# The deps or dependencies scope, such as "fix(deps):" or "chore(dependencies):"
+dependencies:
+  - '/^\w+\((deps|dependencies)\):/'
+
+# A "!" after feat, such as "feat!:" or "feat(cli)!:"
+breaking-change:
+  - '/^feat(\(.+\))?!:/'
+
+question:
+  - "/(question)/i"
+
+help-wanted:
+  - "/(help)/i"
+
+security:
+  - "/(security)/i"

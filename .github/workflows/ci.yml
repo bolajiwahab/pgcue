@@ -1,0 +1,182 @@
+---
+name: CI
+
+on:
+  push:
+    branches:
+      - feat/v1
+  pull_request:
+
+# Each job should declare the permissions it needs.
+permissions: {}
+
+env:
+  TEST_IMAGE_REPOSITORY: pgcue-ci-tests
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Run ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - fmt-check
+          - lint
+          - tidy-check
+          - docs-check
+          - vulncheck
+          - pre-commit
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: go.sum
+
+      - name: Install golangci-lint
+        if: matrix.target == 'fmt-check' || matrix.target == 'lint'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a  # v9.3.0
+        with:
+          version-file: .tool-versions
+          install-only: true
+
+      - name: Set up uv and Python
+        if: matrix.target == 'pre-commit'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          version: "0.13.8"
+
+      - name: Install dependencies
+        if: matrix.target == 'pre-commit'
+        run: uv sync --locked --only-group tooling --only-group dev --no-build
+
+      - name: Run ${{ matrix.target }}
+        run: make ${{ matrix.target }}
+
+  release-check:
+    name: Run release-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: .tool-versions
+          cache: false
+
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
+        with:
+          distribution: goreleaser
+          version-file: .tool-versions
+          install-only: true
+
+      - name: Run release-check
+        run: make release-check
+
+  test-unit:
+    name: Run test-unit / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: go.sum
+
+      - name: Run test-unit
+        # Same as make test-unit; Windows runners do not provide make.
+        run: go test -short ./...
+
+  image:
+    name: Build image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Build Docker Image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          target: pgcue
+          push: false
+          cache-from: type=gha,scope=pgcue-image
+          cache-to: type=gha,scope=pgcue-image,mode=max
+
+  test-integration:
+    name: Run test-integration / PostgreSQL ${{ matrix.postgresql }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        postgresql: [14, 15, 16, 17, 18]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Build Docker Image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          target: test
+          load: true
+          tags: ${{ env.TEST_IMAGE_REPOSITORY }}:test
+          cache-from: type=gha,scope=pgcue-test
+          cache-to: type=gha,scope=pgcue-test,mode=max
+
+      - name: Run test-integration
+        run: make test-integration
+        env:
+          PG_MAJOR_VERSION: ${{ matrix.postgresql }}
+          pgcue_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}

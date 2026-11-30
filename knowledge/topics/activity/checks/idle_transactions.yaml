@@ -12,8 +12,6 @@ guidance:
     - Repeated application names, users, or query patterns.
   related:
     - activity.long_transactions
-    - locks.blocking
-    - vacuum.dead_tuples
 columns:
   application_name: Client-supplied application name.
   database_name: Database to which the session is connected.
@@ -51,5 +49,6 @@ sql:
          AND xact_start IS NOT NULL
          AND pid <> pg_catalog.pg_backend_pid()
          AND pg_catalog.now() - xact_start >= @minimum_duration::interval
-       ORDER BY xact_start, pid
+       ORDER BY xact_start
+              , pid
        LIMIT @limit;

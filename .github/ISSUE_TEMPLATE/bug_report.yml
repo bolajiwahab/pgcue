@@ -1,0 +1,94 @@
+---
+# yamllint disable rule:line-length
+name: Bug report
+description: Report a problem with pgcue
+title: "[Bug] <short description>"
+labels: bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please provide as much detail as possible to help us reproduce and fix it.
+
+  - type: checkboxes
+    attributes:
+      label: Search before submitting
+      description: >
+        Before opening a new issue, please search the existing [issues](https://github.com/bolajiwahab/pgcue/issues)
+        to see if your question or problem has already been reported.
+      options:
+        - label: >
+            I have searched the [issues](https://github.com/bolajiwahab/pgcue/issues) and confirmed that no similar issue exists.
+          required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behaviour
+      description: Describe what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behaviour
+      description: Describe what you expected to happen.
+    validations:
+      required: true
+
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The pgcue command you ran.
+      placeholder: "pgcue run locks.blocking --output json"
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The output or error pgcue printed. Remove any sensitive data first.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: pgcue version
+      description: The output of `pgcue version`.
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: postgresql
+    attributes:
+      label: PostgreSQL version
+      description: The version of the server pgcue connected to.
+      placeholder: "PostgreSQL 17.6"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: The operating system, and how you installed pgcue, such as a release archive, the container image or a source build.
+      placeholder: "macOS 15, release archive"
+    validations:
+      required: true
+
+  - type: checkboxes
+    attributes:
+      label: Are you willing to work on and submit a PR to address the issue?
+      description: >
+        Submitting a pull request is completely optional, but we welcome and guide new contributors.
+        If you have an idea for a fix and some understanding of how to implement it, we’d love your help.
+      options:
+        - label: Yes, I am willing to submit a PR :)
+
+  - type: markdown
+    attributes:
+      value: "Thanks for completing the form!"

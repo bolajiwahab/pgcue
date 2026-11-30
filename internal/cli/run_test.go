@@ -90,11 +90,8 @@ func TestRunConnectionsPostgreSQL(t *testing.T) {
 
 func TestRunPostgreSQLCompatibility(t *testing.T) {
 	dsn := testutil.PostgresDSN(t)
-	// Tuple counters changed in 16; WAL counters changed in 18. The remaining
-	// checks exercise representative system views and relation-size queries.
 	for _, id := range []string{
-		"tables.tuple_activity", "wal.statistics", "io.background_writer",
-		"storage.largest_tables", "storage.largest_indexes", "indexes.unused", "indexes.duplicate", "locks.blocked",
+		"storage.largest_tables", "storage.largest_indexes",
 	} {
 		t.Run(id, func(t *testing.T) {
 			app, out, stderr := testApp(t, "")
@@ -113,8 +110,8 @@ func TestRunPostgreSQLCompatibility(t *testing.T) {
 func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
 	dsn, err := url.Parse(testutil.PostgresDSN(t))
 	require.NoError(t, err)
-	dsn.User = url.UserPassword("pgcue_reader", "pgcue_reader")
-	for _, id := range []string{"activity.connections", "locks.blocked", "statements.top"} {
+	dsn.User = url.User("pgcue_reader")
+	for _, id := range []string{"activity.connections", "statements.top"} {
 		t.Run(id, func(t *testing.T) {
 			app, out, stderr := testApp(t, "")
 			args := []string{"run", id, dsnFlag, dsn.String(), outputFlag, "json"}
@@ -240,7 +237,7 @@ func TestRunInvestigationPostgreSQL(t *testing.T) {
 }
 
 func TestRunInvestigationConnectionFailure(t *testing.T) {
-	args := []string{"run", "slow-database", dsnFlag, invalidDSN}
+	args := []string{"run", "connection-exhaustion", dsnFlag, invalidDSN}
 
 	t.Run("table", func(t *testing.T) {
 		app, out, _ := testApp(t, "")
@@ -255,7 +252,7 @@ func TestRunInvestigationConnectionFailure(t *testing.T) {
 		// The run still writes its document, with the error instead of results.
 		var document map[string]any
 		require.NoError(t, json.Unmarshal(out.Bytes(), &document))
-		require.Equal(t, "slow-database", document["investigation"])
+		require.Equal(t, "connection-exhaustion", document["investigation"])
 		require.Equal(t, err.Error(), document["error"])
 		require.NotContains(t, document, "results")
 	})

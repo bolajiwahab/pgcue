@@ -1,0 +1,79 @@
+---
+minimum_pre_commit_version: "4.2.0"
+
+default_language_version:
+  python: python3.12
+
+default_install_hook_types: [pre-commit, commit-msg]
+# Hooks run on commit unless they ask for another stage.
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8  # frozen: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        name: Lint commit messages
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        name: Trim trailing whitespace
+      - id: end-of-file-fixer
+        name: Add a newline at the end of files
+      - id: mixed-line-ending
+        name: Ensure LF line endings
+        args: [--fix=lf]
+      - id: check-yaml
+        name: Check yaml syntax
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530  # frozen: v1.38.0
+    hooks:
+      - id: yamllint
+        name: Lint yaml files
+        entry: yamllint
+        types: [yaml]
+        args: [--strict, --config-file=.yamllint.yml]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        name: Lint shell scripts
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: 479be5958357ba5ab65ce47172117348516860e9  # frozen: v3.14.1-1
+    hooks:
+      - id: shfmt
+        name: Format shell scripts
+        args: [--write, --simplify, --indent=4]
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7  # frozen: v1.32.0
+    hooks:
+      - id: zizmor
+        name: Lint GitHub Actions workflows
+
+  - repo: local
+    hooks:
+      - id: hadolint
+        name: Lint Dockerfiles
+        language: docker_image
+        entry: >-
+          ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+          hadolint
+        types: [dockerfile]
+
+      - id: go-format
+        name: Format Go files
+        entry: make fmt
+        language: system
+        pass_filenames: false
+
+      - id: go-lint
+        name: Lint Go files
+        entry: make lint
+        language: system
+        pass_filenames: false

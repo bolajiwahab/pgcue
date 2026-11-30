@@ -1,0 +1,41 @@
+[project]
+name = "pgcue"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pre-commit==4.7.0",
+    "zizmor==1.32.0",
+]
+docs = [
+    "zensical==0.1.1",
+]
+release = [
+    "commitizen==4.19.3",
+]
+tooling = [
+    "uv==0.13.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_scheme = "semver2"
+version_provider = "scm"
+# Breaking changes bump the minor version until pgcue reaches 1.0.0.
+major_version_zero = true
+update_changelog_on_bump = true
+annotated_tag = true
+bump_message = "chore(release): release $new_version"
+breaking_change_exclamation_in_title = true
+# The version in the source, and the archive and image examples in the docs, such as
+# pgcue_0.1.0_linux_amd64.tar.gz and ghcr.io/bolajiwahab/pgcue:0.1.0.
+version_files = [
+    "internal/cli/version.go:version =",
+    "docs/docs/tutorial.md:pgcue",
+]

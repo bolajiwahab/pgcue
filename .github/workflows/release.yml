@@ -1,0 +1,145 @@
+---
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+env:
+  PACKAGE_NAME: "pgcue"
+
+permissions: {}
+
+jobs:
+  details:
+    name: Extract tag details
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Extract tag details
+        id: release
+        run: |
+          # Go modules need semantic version tags, such as v1.2.0 or v1.2.0-rc.1.
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::${GITHUB_REF_NAME} is not a semantic version tag such as v1.2.0 or v1.2.0-rc.1"
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          # The binaries report the version in the source, so it must match the tag.
+          source_version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' internal/cli/version.go)
+          if [[ "${source_version}" != "${version}" ]]; then
+            echo "::error::internal/cli/version.go has version ${source_version}, not ${version}." \
+              "Release with make prepare-release."
+            exit 1
+          fi
+          prerelease=false
+          if [[ "${version}" == *-* ]]; then
+            prerelease=true
+          fi
+          {
+            echo "tag_name=${GITHUB_REF_NAME}"
+            echo "version=${version}"
+            echo "prerelease=${prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Tag ${GITHUB_REF_NAME}: version ${version}, prerelease ${prerelease}"
+
+  release:
+    name: Publish release
+    needs: details
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: .tool-versions
+          cache: false
+
+      - name: Create GitHub Release
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
+        with:
+          distribution: goreleaser
+          version-file: .tool-versions
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ needs.details.outputs.tag_name }}
+
+  image:
+    name: Publish image [arch=amd64,arm64]
+    needs: details
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ghcr
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Define image tags
+        id: image-tags
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ env.PACKAGE_NAME }}
+          VERSION: ${{ needs.details.outputs.version }}
+          PRERELEASE: ${{ needs.details.outputs.prerelease }}
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE}:${VERSION}"
+            if [[ "${PRERELEASE}" == "false" ]]; then
+              echo "${IMAGE}:latest"
+            fi
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up QEMU for ARM
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          target: pgcue
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.image-tags.outputs.tags }}
+          provenance: mode=max
+          sbom: true
+          push: true

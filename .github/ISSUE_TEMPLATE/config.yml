@@ -1,0 +1,8 @@
+---
+# yamllint disable rule:line-length
+blank_issues_enabled: false
+
+contact_links:
+  - name: 📖 Documentation
+    url: https://github.com/bolajiwahab/pgcue#readme
+    about: Read the README, or run `pgcue help` and `pgcue describe <check>`, before opening an issue.

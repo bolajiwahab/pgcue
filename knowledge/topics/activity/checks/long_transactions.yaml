@@ -11,9 +11,6 @@ guidance:
     - Transactions with unusually old xact_start values.
     - Sessions that are idle in transaction or may be retaining locks.
   related:
-    - locks.blocking
-    - statements.top
-    - vacuum.dead_tuples
 columns:
   datname: Database to which the session is connected.
   duration: Time elapsed since the transaction began.

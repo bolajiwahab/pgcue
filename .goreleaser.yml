@@ -1,0 +1,84 @@
+---
+version: 2
+
+project_name: pgcue
+
+builds:
+  - id: pgcue
+    main: ./cmd/pgcue
+    binary: pgcue
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - ids:
+      - pgcue
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+release:
+  # Publish tags such as v1.2.0-rc.1 as prereleases.
+  prerelease: auto
+
+metadata:
+  mod_timestamp: "{{ .CommitTimestamp }}"
+
+changelog:
+  use: github
+  filters:
+    exclude:
+      # The release commit only records the release itself.
+      - "^chore\\(release\\):"
+  # Each commit goes in the first group that matches its conventional type, such as
+  # "feat:" or "fix(deps):". Only "feat!:" marks a breaking change.
+  groups:
+    - title: "Breaking changes"
+      regexp: '^feat(\(.+\))?!:'
+      order: -1
+    # Performance improvements, such as "perf:", are listed with features.
+    - title: Features
+      regexp: '^(feat|perf)(\(.+\))?!?:'
+      order: 0
+    - title: "Bug fixes"
+      regexp: '^fix(\(.+\))?!?:'
+      order: 1
+    - title: "Maintenance"
+      regexp: '^chore(\(.+\))?!?:'
+      order: 2
+    - title: "Refactor"
+      regexp: '^refactor(\(.+\))?!?:'
+      order: 3
+    - title: "Build process updates"
+      regexp: '^(build|ci)(\(.+\))?!?:'
+      order: 4
+    - title: "Documentation updates"
+      regexp: '^docs?(\(.+\))?!?:'
+      order: 5
+    - title: Others
+      order: 999
