@@ -1,0 +1,33 @@
+---
+name: WAL archiver statistics
+description: Shows successful and failed write-ahead log archive operations.
+result: cumulative
+guidance:
+  use_when:
+    - WAL files are accumulating or archive-related alerts are firing.
+    - Confirming whether archive commands continue to succeed.
+  inspect:
+    - Recent failures and a last successful archive time that is unexpectedly old.
+    - Counter changes relative to the statistics reset time.
+  related:
+    - wal.statistics
+columns:
+  archived_count: WAL files successfully archived since statistics were reset.
+  failed_count: Failed archive attempts since statistics were reset.
+  last_archived_time: Time of the most recent successful archive.
+  last_archived_wal: Name of the most recently archived WAL file.
+  last_failed_time: Time of the most recent failed archive attempt.
+  last_failed_wal: Name of the WAL file involved in the most recent failure.
+  stats_reset: Time at which archiver statistics were last reset.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT archived_count
+           , last_archived_wal
+           , last_archived_time
+           , failed_count
+           , last_failed_wal
+           , last_failed_time
+           , stats_reset
+        FROM pg_catalog.pg_stat_archiver;
