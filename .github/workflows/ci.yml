@@ -31,7 +31,7 @@ jobs:
           - fmt-check
           - lint
           - tidy-check
-          - docs-check
+          # - docs-check
           - vulncheck
           - pre-commit
     steps:

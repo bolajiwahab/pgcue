@@ -14,7 +14,7 @@ COPY internal/ internal/
 COPY knowledge/ knowledge/
 # Warm the build cache for go test at container start.
 RUN go test -race -run '^$' ./...
-CMD ["sh", "-c", "exec go test -race -count=1 -v $pgcue_TEST_FLAGS ./..."]
+CMD ["sh", "-c", "exec go test -race -count=1 -v $PGCUE_TEST_FLAGS ./..."]
 
 FROM modules AS build
 COPY cmd/ cmd/

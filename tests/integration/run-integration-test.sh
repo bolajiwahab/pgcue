@@ -6,7 +6,7 @@ cd -- "$(dirname -- "$0")"
 compose_file="compose.yaml"
 case "${1:-}" in
 "") ;;
-coverage) export pgcue_TEST_FLAGS="-covermode=atomic -coverpkg=./... -coverprofile=coverage.out" ;;
+coverage) export PGCUE_TEST_FLAGS="-covermode=atomic -coverpkg=./... -coverprofile=coverage.out" ;;
 *)
     echo "usage: $0 [coverage]" >&2
     exit 2
