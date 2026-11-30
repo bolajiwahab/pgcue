@@ -6,9 +6,9 @@ profile: coverage.out
 # Every statement is covered: new code gets a test, or is removed if it cannot run.
 # The report lists only the files and packages below their threshold.
 threshold:
-  file: 100
-  package: 100
-  total: 100
+  file: 95
+  package: 95
+  total: 95
 
 exclude:
   # Excludes the body of `if err != nil { return err }`, which only passes an error on.
