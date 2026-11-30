@@ -32,7 +32,7 @@ jobs:
           - lint
           - deadcode
           - tidy-check
-          # - docs-check
+          - docs-check
           - vulncheck
           - pre-commit
     steps:
