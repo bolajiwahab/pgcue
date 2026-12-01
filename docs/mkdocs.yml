@@ -1,0 +1,102 @@
+---
+site_name: pgcue
+site_description: PostgreSQL operational checks and guidance, ready to run
+site_url: https://bolajiwahab.github.io/pgcue
+
+repo_url: https://github.com/bolajiwahab/pgcue
+repo_name: pgcue
+
+plugins:
+  - search
+
+theme:
+  variant: classic
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.expand
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.footer
+    - toc.integrate
+    - toc.follow
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.tabs.link
+    - content.code.annotation
+    - content.code.copy
+  hide:
+    - toc
+  icon:
+    repo: fontawesome/brands/git-alt
+  language: en
+  palette:
+
+    - media: "(prefers-color-scheme)"
+      scheme: default
+      toggle:
+        icon: material/lightbulb-auto
+        name: Switch to light mode
+      primary: indigo
+      accent: blue
+
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/lightbulb
+        name: Switch to dark mode
+      primary: indigo
+      accent: blue
+
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/lightbulb-outline
+        name: Switch to system preference
+      primary: indigo
+      accent: blue
+
+markdown_extensions:
+  - toc:
+      permalink: "#"
+  - tables
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Introduction: index.md
+  - Tutorial: tutorial.md
+  - Connecting: connecting.md
+  - Running checks: running-checks.md
+  - Running investigations: running-investigations.md
+  - Topics: topics.md
+  - Checks: checks/index.md
+  - Investigations: investigations/index.md
+  - Command reference: cli-reference.md
+  - Contributing: contributing.md
+  - License: license.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/bolajiwahab
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/in/wahab-bolaji
+    - icon: fontawesome/brands/dev
+      link: https://dev.to/bolajiwahab
+
+extra_css:
+  - css/extra.css
