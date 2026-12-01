@@ -1,6 +1,6 @@
 # Tutorial
 
-Checkout requests on the `orders` database are slower than usual. This tutorial installs pgcue, finds what is holding the requests up, then sets up a check that warns about it next time.
+The checkout service is timing out while waiting for a connection to the `orders` database. This tutorial shows how to see which applications are holding connections and how to monitor for idle transactions.
 
 ## Install
 
@@ -103,93 +103,64 @@ PostgreSQL readiness
   ✓ Role can read PostgreSQL monitoring views
 
 Optional extensions
-  ! pg_buffercache is not installed; unavailable: io.buffer_cache
-  ✓ pg_stat_statements 1.12 is supported
+  ! pg_stat_statements is not installed; unavailable: statements.top
 ```
 
-The `!` line only means one check is unavailable. [Connecting](connecting.md) explains each line.
+The missing extension affects `statements.top`. The connection and transaction checks can still run. See [Connecting](connecting.md) for role and extension requirements.
 
 ## Investigate
 
-`blocked-requests` is the investigation for requests that wait or time out:
+`connection-exhaustion` walks through three checks to see how connections are being used:
 
 ```console
-$ pgcue investigate blocked-requests
-Blocked or timing-out requests
+$ pgcue investigate connection-exhaustion
+Connection exhaustion
 
-Step 1 of 3: Blocked sessions
-Check: locks.blocked
+Step 1 of 3: Connections by application and state
+Check: activity.connections
 
-Identify the waiting sessions and the sessions blocking them.
+See how current connections are distributed by application, user, and state.
 Run this check? [r]un, [d]escribe, [s]kip, [b]ack, [q]uit (r):
-? Limit [20] (b to go back, q to quit):
-
--[ RECORD 1 ]--------------------------------------------------
-pid             | 117
-usename         | checkout
-wait_event_type | Lock
-duration        | 00:00:39.051676
-blocking_pids   | {109}
-query           | UPDATE orders SET status = 'paid' WHERE id = 42
--[ RECORD 2 ]--------------------------------------------------
-pid             | 124
-usename         | checkout
-wait_event_type | Lock
-duration        | 00:00:38.037216
-blocking_pids   | {117}
-query           | UPDATE orders SET status = 'shipped' WHERE id = 42
-
-Inspect:
-  - Long wait durations and repeated blocking process IDs.
-  - Affected application names, users, databases, and queries.
 ```
 
-Press Enter to run each step and to keep each parameter's default. The waits form a chain: 124 waits for 117, which waits for 109.
+Press Enter to run each step and accept its default parameters. Look at these results in order:
 
-Step 2, `locks.blocking`, confirms that session 109, run by `billing`, is at the root. Step 3, `activity.long_transactions`, returns no rows: it only reports transactions open for longer than five minutes by default, and this one is under a minute old.
+1. `activity.connections` groups sessions by database, user, application, client address, and state. A large group of `idle in transaction` sessions for `checkout-worker` points to connections held by open transactions.
+2. `activity.idle_transactions` lists individual sessions that are idle inside a transaction. The default threshold is five minutes since the transaction started.
+3. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
 
-## Find the cause
+## Inspect idle transactions
 
-Run the idle transaction check directly, with a threshold below the transaction's age:
+If you see idle transactions in the first step but the second step returns no rows, try a lower threshold:
 
 ```console
 $ pgcue run activity.idle_transactions --minimum-duration 30s
--[ RECORD 1 ]--------------------------------------------------
-pid                 | 109
-user_name           | billing
-application_name    | billing-worker
-duration            | 00:00:41.088557
-state               | idle in transaction
-query               | UPDATE orders SET status = 'billed' WHERE id = 42;
 ```
 
-`billing-worker` updated order 42, then left its transaction open without committing. Its row lock holds up every checkout that touches the same order.
+Look for repeated `application_name` and `query` values. If several sessions from the same worker stay idle with an open transaction, check whether the worker commits or rolls back on every path before returning the connection to its pool. The `query` column shows the most recently observed statement.
 
-!!! warning "pgcue reports, you act"
-    pgcue only reads. To release the lock now, end the session yourself, for example with `SELECT pg_terminate_backend(109);` in `psql`. The lasting fix is in `billing-worker`, which should commit or roll back promptly.
-
-Watch the blocking clear:
+Watch the idle transaction list as the application returns connections:
 
 ```console
-$ pgcue run locks.blocking --watch 10s
+$ pgcue run activity.idle_transactions --minimum-duration 30s --watch 10s
 ```
 
 ## Catch it next time
 
-A scheduler or monitoring system can run the check and act on the result. Treat a check that didn't run as unknown, not as healthy:
+A scheduler can run the check and alert when it finds idle transactions open for at least five minutes. This example uses `jq` to distinguish a failed check from an empty result:
 
 ```sh
-result=$(pgcue run locks.blocking --output json)
-if [ $? -ne 0 ] || ! printf '%s\n' "$result" | jq -e '.status == "succeeded"' > /dev/null 2>&1; then
+if ! result=$(pgcue run activity.idle_transactions --minimum-duration 5m --output json) ||
+   ! printf '%s\n' "$result" | jq -e '.status == "succeeded" and (.rows | type == "array")' > /dev/null 2>&1; then
   echo "UNKNOWN: the check did not run: $(printf '%s\n' "$result" | jq -r '.error // "no output"' 2>/dev/null)"
   exit 3
 fi
-blocked=$(printf '%s\n' "$result" | jq '.rows | length')
-if [ "$blocked" -gt 0 ]; then
-  echo "CRITICAL: $blocked sessions are blocked"
+idle=$(printf '%s\n' "$result" | jq '.rows | length')
+if [ "$idle" -gt 0 ]; then
+  echo "CRITICAL: $idle sessions are idle in transactions open for at least five minutes"
   exit 2
 fi
-echo "OK: no sessions are blocked"
+echo "OK: no idle transactions over the threshold"
 ```
 
 The exit codes follow the Nagios convention, which most monitoring systems accept.

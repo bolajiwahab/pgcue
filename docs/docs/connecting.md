@@ -38,9 +38,8 @@ GRANT pg_monitor TO monitor;
 | Extension | Needed by |
 | --- | --- |
 | `pg_stat_statements` | `statements.top` |
-| `pg_buffercache` | `io.buffer_cache` |
 
-Create them in the database pgcue connects to. `pg_stat_statements` must also be in `shared_preload_libraries`, which needs a restart.
+Create `pg_stat_statements` in the database pgcue connects to. It must also be in `shared_preload_libraries`, which needs a restart.
 
 ## Server versions
 

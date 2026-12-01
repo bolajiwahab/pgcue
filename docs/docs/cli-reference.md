@@ -112,7 +112,7 @@ Options:
   Durations are seconds (30), Go durations (1m30s), or intervals (2 hours).
 
 Environment:
-  pgcue_TIMEOUT    Default PostgreSQL operation timeout; overridden by --timeout
+  PGCUE_TIMEOUT    Default PostgreSQL operation timeout; overridden by --timeout
 ```
 
 <!-- End of the command help. -->

@@ -1,6 +1,6 @@
 # Running checks
 
-A check's ID is its topic and name, such as `locks.blocking`. Find one in [Checks](checks/index.md), or with `pgcue list` and `pgcue find`.
+A check's ID is its topic and name, such as `storage.database_size`. Find one in [Checks](checks/index.md), or with `pgcue list` and `pgcue find`.
 
 ## Parameters
 
@@ -17,8 +17,12 @@ $ pgcue run storage.largest_tables --limit NULL
 
 `--output json` prints one compact document per run, and one line per run with `--watch`:
 
+```console
+$ pgcue run storage.database_size --database orders --output json
+```
+
 ```json
-{"captured_at":"2026-11-22T00:35:04+01:00","check":"locks.blocking","status":"succeeded","columns":["blocking_pid","blocking_user","blocked_pid"],"rows":[{"blocking_pid":138,"blocking_user":"billing","blocked_pid":146}]}
+{"captured_at":"2026-11-22T00:35:04+01:00","check":"storage.database_size","status":"succeeded","columns":["database_name","size"],"rows":[{"database_name":"orders","size":"12 GB"}]}
 ```
 
 `status` is `succeeded`, `failed` or `unavailable`. A succeeded check has `columns` and `rows`, and any other has an `error`. Use the [exit status](cli-reference.md#exit-status) to detect failures.

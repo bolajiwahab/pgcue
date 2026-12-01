@@ -24,32 +24,37 @@ make build
 
 ## Add a check
 
-A check is one YAML file, and its path sets its ID: `knowledge/topics/activity/checks/long_queries.yaml` is `activity.long_queries`.
+A check is one YAML file, and its path sets its ID. Use the bundled `activity.idle_transactions` check in `knowledge/topics/activity/checks/idle_transactions.yaml` as a model for a new check.
 
 ```yaml
 ---
-name: Long-running queries
-description: Shows active statements that have been running for longer than a threshold.
+name: Idle transactions
+description: Shows sessions left idle inside a transaction beyond a specified duration.
 requires_monitor: true
 result: current
 guidance:
   use_when:
-    - Requests are slow and a few statements may be holding them up.
+    - Vacuum cannot remove old row versions or tables are accumulating dead tuples.
+    - Applications may be leaving transactions open between requests.
   inspect:
-    - Statements running far longer than the application expects.
-    - The same query text appearing several times.
+    - Old transaction start times and long idle durations.
+    - Repeated application names, users, or query patterns.
   related:
     - activity.long_transactions
 columns:
-  duration: Time since the statement started.
-  pid: Process ID of the session.
-  query: Text of the running statement.
-  user_name: PostgreSQL role running the statement.
+  application_name: Client-supplied application name.
+  database_name: Database to which the session is connected.
+  duration: Time elapsed since the transaction began.
+  pid: PostgreSQL backend process ID.
+  query: Most recently observed statement in the session.
+  state: Current backend state.
+  transaction_started: Time at which the current transaction began.
+  user_name: Connected PostgreSQL role.
 parameters:
   minimum_duration:
     type: duration
-    default: 1m
-    description: Minimum time a statement must have been running.
+    default: 5m
+    description: Minimum time a transaction must have remained open.
   limit:
     type: integer
     minimum: 1
@@ -62,13 +67,19 @@ sql:
     statement: |
       SELECT pid
            , usename AS user_name
-           , pg_catalog.now() - query_start AS duration
+           , datname AS database_name
+           , application_name
+           , xact_start AS transaction_started
+           , pg_catalog.now() - xact_start AS duration
+           , state
            , query
         FROM pg_catalog.pg_stat_activity
-       WHERE state = 'active'
+       WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
+         AND xact_start IS NOT NULL
          AND pid <> pg_catalog.pg_backend_pid()
-         AND pg_catalog.now() - query_start >= @minimum_duration::interval
-       ORDER BY query_start, pid
+         AND pg_catalog.now() - xact_start >= @minimum_duration::interval
+       ORDER BY xact_start
+              , pid
        LIMIT @limit;
 ```
 
@@ -83,28 +94,16 @@ sql:
 
 ### Version variants
 
-When a catalog view changes between versions, add a variant for each. pgcue runs the most specific variant the server satisfies, and every variant returns the same columns. `tables.tuple_activity` reads a column added in PostgreSQL 16 and returns `NULL` for it on older versions:
+When a catalog view changes between PostgreSQL versions, add SQL variants that return the same columns. pgcue runs the most specific variant the server satisfies. For example, [`wal.statistics`](checks/wal/statistics.md) has variants for PostgreSQL 14+ and 18+. The 18+ variant returns `NULL` for the write and sync fields that were removed from `pg_stat_wal`.
 
-```yaml
-sql:
-  - requires:
-      postgresql: "16"
-    statement: |
-      SELECT ..., n_tup_newpage_upd AS new_page_updates FROM pg_catalog.pg_stat_user_tables ...
-  - requires:
-      postgresql: "14"
-    statement: |
-      SELECT ..., NULL::bigint AS new_page_updates FROM pg_catalog.pg_stat_user_tables ...
-```
-
-A variant that needs an extension names it instead, such as `pg_stat_statements: "1.8"`.
+A variant can also require an extension. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 
 ### Validate
 
 ```sh
 make test-unit                              # loads and validates every check
 PG_MAJOR_VERSION=18 make test-integration   # runs every variant on that version
-go run ./cmd/pgcue describe activity.long_queries
+go run ./cmd/pgcue describe activity.idle_transactions
 make docs                                   # regenerates the check and investigation pages
 ```
 

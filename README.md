@@ -19,8 +19,8 @@ Read the [documentation](https://bolajiwahab.github.io/pgcue) to install, connec
 
 ## What it provides
 
-- Read-only checks for activity, databases, locks, statements, tables, indexes, vacuum, progress, replication, WAL, I/O, and storage.
-- Guided investigations for common symptoms such as a slow database, blocked requests, or replication delay.
+- Read-only checks for connections and transactions, statement statistics, storage usage, and WAL.
+- A guided investigation for connection exhaustion.
 - Documentation for every check, topic, and investigation, available offline.
 - Read-only sessions: pgcue never writes to, installs into, or changes your database.
 - SQL matched to your PostgreSQL version and installed extensions, such as `pg_stat_statements`.
@@ -45,12 +45,12 @@ pgcue connects using the standard PostgreSQL environment variables and service f
 ```sh
 export PGSERVICE=orders-production
 
-pgcue doctor                          # check connectivity, permissions, and extensions
-pgcue list --available                # list checks this server can run
-pgcue run locks.blocking              # run a check
-pgcue run storage-growth              # run every step of an investigation
-pgcue investigate slow-database       # walk through an investigation
-pgcue                                 # browse interactively
+pgcue doctor                             # check connectivity, permissions, and extensions
+pgcue list --available                   # list checks this server can run
+pgcue run activity.connections           # run a check
+pgcue run connection-exhaustion          # run every step of the investigation
+pgcue investigate connection-exhaustion  # walk through the investigation
+pgcue                                    # browse interactively
 ```
 
 Set `sslmode=verify-full` in the connection string or service file, or `PGSSLMODE=verify-full`, when connecting over an untrusted network.
@@ -77,7 +77,7 @@ Run `pgcue help` for every command and option, and `pgcue describe <check>` for 
 | Option | Applies to | Purpose |
 | --- | --- | --- |
 | `--dsn <dsn>` | `pgcue`, `run`, `investigate`, `list --available`, `doctor` | Connection string; overrides the environment. |
-| `--timeout <duration>` | `pgcue`, `run`, `investigate`, `list --available`, `doctor` | Limit for each database operation. Defaults to `30s`, or `pgcue_TIMEOUT`; `0` disables it. The server's `statement_timeout` still applies. |
+| `--timeout <duration>` | `pgcue`, `run`, `investigate`, `list --available`, `doctor` | Limit for each database operation. Defaults to `30s`, or `PGCUE_TIMEOUT`; `0` disables it. The server's `statement_timeout` still applies. |
 | `--output <format>` | `run` | `table` (default) or `json`. |
 | `--watch <interval>` | `run` | Rerun at this interval until interrupted. |
 | `--count <n>` | `run --watch` | Stop after this many runs. |

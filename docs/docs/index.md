@@ -16,24 +16,20 @@
 [![Trivy Security Scan](https://github.com/bolajiwahab/pgcue/actions/workflows/trivy.yml/badge.svg)](https://github.com/bolajiwahab/pgcue/actions/workflows/trivy.yml)
 [![Scan GitHub Actions](https://github.com/bolajiwahab/pgcue/actions/workflows/zizmor.yml/badge.svg)](https://github.com/bolajiwahab/pgcue/actions/workflows/zizmor.yml)
 
-**pgcue** is a catalogue of read-only checks for the questions you ask about a running PostgreSQL server: who is blocking whom, which tables need vacuum, how far a standby lags, or what is filling the disk. Each check explains when to use it and how to read its results, and is safe to run on production.
+**pgcue** bundles read-only checks for a running PostgreSQL server. See which applications hold connections, which statements cost the most, and which databases use the most disk space. Each check explains when to use it and how to read its results.
 
-```sql
-$ pgcue run locks.blocking
--[ RECORD 1 ]--------------------------------------------------
-blocking_pid     | 109
-blocking_user    | billing
-blocked_pid      | 117
-blocked_user     | checkout
-blocked_duration | 00:00:39.093874
-blocking_query   | UPDATE orders SET status = 'billed' WHERE id = 42;
+```console
+$ pgcue run storage.database_size --database orders
+database_name  size
+─────────────  ─────
+orders         12 GB
 ```
 
 ## Features
 
-- Read-only checks across activity, locks, vacuum, indexes, statements, replication, WAL, storage and more.
+- Read-only checks for activity, statements, storage, and WAL.
 - Documentation for every check: when to use it, what to look for, and what each column means.
-- Investigations that chain checks for common symptoms, such as blocked requests, connection exhaustion or replication delay.
+- A guided investigation that shows which applications and transactions are occupying connections.
 - SQL for each PostgreSQL version from 14, chosen to match the server.
 - Read-only sessions that install nothing in the database.
 - Tables for people, JSON for scripts and monitoring, and `--watch` for live views.
@@ -44,11 +40,11 @@ blocking_query   | UPDATE orders SET status = 'billed' WHERE id = 42;
 
 - PostgreSQL 14 or later.
 - A role that can connect. Membership of `pg_monitor` is recommended, so that results are complete.
-- Optionally, `pg_stat_statements` and `pg_buffercache`, each needed by some checks.
+- Optionally, `pg_stat_statements` for `statements.top`.
 
 ## Start here
 
-1. [Tutorial](tutorial.md): install pgcue, connect, and find what is holding up slow requests.
+1. [Tutorial](tutorial.md): install pgcue, connect, and investigate common symptoms.
 2. [Connecting](connecting.md): connection settings, encryption, privileges and optional extensions.
 3. [Running checks](running-checks.md): parameters, JSON output and monitoring.
 4. [Running investigations](running-investigations.md): step by step or unattended.

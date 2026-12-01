@@ -1,6 +1,8 @@
 # Running investigations
 
-An investigation is an ordered set of checks for one symptom, such as `slow-database` or `replication-delay`. The [Investigations](investigations/index.md) section has a page for each, and `pgcue investigate <id>` works through one step by step, explaining each step and what to look for. The [Tutorial](tutorial.md#investigate) shows one in full.
+An investigation is an ordered set of checks for one symptom, such as `connection-exhaustion`. **pgcue** explains each step and what to look for.
+
+The [Investigations](investigations/index.md) section has a page for investigation, and `pgcue investigate <id>` works through one step by step, explaining each step and what to look for. The [Tutorial](tutorial.md#investigate) shows one in full.
 
 ## Unattended
 
