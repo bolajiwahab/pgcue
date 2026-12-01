@@ -4,7 +4,7 @@ name: Dependency Review
 on:
   pull_request:
     branches:
-      - feat/v1
+      - main
 
 # Each job should declare the permissions it needs.
 permissions: {}

@@ -1,6 +1,6 @@
 ---
 # yamllint disable rule:line-length
-name: docs
+name: Docs
 
 on:
   workflow_dispatch:
