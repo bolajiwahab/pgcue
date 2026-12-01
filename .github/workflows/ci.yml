@@ -4,8 +4,10 @@ name: CI
 on:
   push:
     branches:
-      - feat/v1
+      - main
   pull_request:
+    branches:
+      - main
 
 # Each job should declare the permissions it needs.
 permissions: {}

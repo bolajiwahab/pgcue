@@ -4,8 +4,10 @@ name: Trivy Security Scan
 on:
   push:
     branches:
-      - feat/v1
+      - main
   pull_request:
+    branches:
+      - main
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
