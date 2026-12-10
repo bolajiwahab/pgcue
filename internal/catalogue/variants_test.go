@@ -154,9 +154,9 @@ func TestSQLVariantValidation(t *testing.T) {
 			`SQL variant 1: has invalid pg_stat_statements version "latest"`,
 		},
 		{
-			"dotted PostgreSQL version",
+			"minor PostgreSQL version",
 			func(check *Check) { check.SQL[0] = testVariant("18.1", "") },
-			`SQL variant 1: has invalid postgresql version "18.1"; only major versions are supported`,
+			`SQL variant 1: has invalid postgresql version "18.1" (expected a major version such as "18")`,
 		},
 		{
 			"below supported minimum",

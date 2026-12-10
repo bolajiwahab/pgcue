@@ -82,31 +82,18 @@ func CheckDependencyVersion(dependency, actual string) error {
 	if VersionAtLeast(dependency, actual, minimum) {
 		return nil
 	}
-	name := dependencyName(dependency)
+	name := dependencyDisplayName(dependency)
 	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", name, actual, name, minimum)
 }
 
-// invalidVersionHint explains the accepted form where the identifier alone does not.
-func invalidVersionHint(dependency string) string {
-	if dependency == PostgreSQLDependency {
-		return "; only major versions are supported"
-	}
-	return ""
-}
-
-// dependencyName is how a dependency is written in messages, where that differs from
-// the identifier the catalogue uses.
-func dependencyName(dependency string) string {
+func dependencyDisplayName(dependency string) string {
 	if dependency == PostgreSQLDependency {
 		return "PostgreSQL"
 	}
 	return dependency
 }
 
-// ExtensionDependencies returns the dependencies that are installable extensions.
-// PostgreSQL is a dependency but not an extension: its version comes from the
-// connection rather than from pg_extension, so looking it up would record an empty
-// version and hide the server's own.
+// ExtensionDependencies excludes the PostgreSQL server dependency.
 func ExtensionDependencies(dependencies []string) []string {
 	return slices.DeleteFunc(slices.Clone(dependencies), func(dependency string) bool {
 		return dependency == PostgreSQLDependency

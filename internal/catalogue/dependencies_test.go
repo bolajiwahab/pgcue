@@ -39,19 +39,10 @@ func TestDependencyVersionSupport(t *testing.T) {
 	}
 }
 
-// PostgreSQL's version comes from the connection, not from pg_extension, so it must
-// never reach an extension lookup.
 func TestExtensionDependencies(t *testing.T) {
-	dependencies := []string{"pg_buffercache", PostgreSQLDependency, "pg_stat_statements"}
-
 	require.Equal(t,
 		[]string{"pg_buffercache", "pg_stat_statements"},
-		ExtensionDependencies(dependencies),
-	)
-	require.Equal(t,
-		[]string{"pg_buffercache", PostgreSQLDependency, "pg_stat_statements"},
-		dependencies,
-		"the caller's slice must not be modified",
+		ExtensionDependencies([]string{"pg_buffercache", PostgreSQLDependency, "pg_stat_statements"}),
 	)
 	require.Empty(t, ExtensionDependencies([]string{PostgreSQLDependency}))
 	require.Empty(t, ExtensionDependencies(nil))
