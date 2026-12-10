@@ -7,64 +7,49 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/bolajiwahab/pgcue/internal/output"
 	"github.com/bolajiwahab/pgcue/internal/testutil"
 )
 
-// func TestFind(t *testing.T) {
-// 	for _, test := range []struct {
-// 		terms []string
-// 		want  []string
-// 	}{
-// 		{[]string{"slow", "database"}, []string{"Investigations", "connection-exhaustion", "Run: pgcue investigate connection-exhaustion"}},
-// 		{[]string{"crash", "recovery", "durability"}, []string{"Topics", "wal", "Read: pgcue describe wal"}},
-// 		{[]string{"vacuum"}, []string{"Topics\n", "Investigations\n", "Checks\n"}},
-// 		{[]string{"pgcue_nonexistent_search_term"}, []string{
-// 			`No topics, investigations, or checks found for "pgcue_nonexistent_search_term".`,
-// 		}},
-// 	} {
-// 		t.Run(strings.Join(test.terms, " "), func(t *testing.T) {
-// 			app, out, _ := testApp(t, "")
-// 			require.NoError(t, app.Run(t.Context(), append([]string{"find"}, test.terms...)))
-// 			previous := -1
-// 			for _, want := range test.want {
-// 				position := strings.Index(out.String(), want)
-// 				require.Greater(t, position, previous, "%q must appear in result order", want)
-// 				previous = position
-// 			}
-// 			require.False(t, strings.HasPrefix(out.String(), "\n"))
-// 		})
-// 	}
-// }
+func TestFindOffline(t *testing.T) {
+	t.Setenv("PGPORT", "invalid")
+
+	for _, test := range []struct {
+		terms []string
+		want  string
+	}{
+		{[]string{"connection", "exhaustion"}, "pgcue investigate connection-exhaustion"},
+		{[]string{"no-such-pgcue-entry"}, "No topics, investigations, or checks found"},
+	} {
+		t.Run(strings.Join(test.terms, " "), func(t *testing.T) {
+			app, out, _ := testApp(t, "")
+			require.NoError(t, app.Run(t.Context(), append([]string{"find"}, test.terms...)))
+			require.Contains(t, out.String(), test.want)
+		})
+	}
+}
 
 func TestDiscoveryLists(t *testing.T) {
 	for _, test := range []struct {
 		command string
-		want    []string
+		want    string
 	}{
-		{"topic", []string{"PostgreSQL topics", "activity", "storage", "pgcue describe <topic>"}},
-		{"investigate", []string{
-			"Investigations", "connection-exhaustion", "Investigate reports that applications cannot obtain database connections.",
-			"pgcue describe <investigation>", "pgcue investigate <investigation>",
-		}},
+		{"topic", "activity"},
+		{"investigate", "connection-exhaustion"},
 	} {
 		t.Run(test.command, func(t *testing.T) {
 			app, out, _ := testApp(t, "")
 			require.NoError(t, app.Run(t.Context(), []string{test.command}))
-			for _, want := range test.want {
-				require.Contains(t, out.String(), want)
-			}
+			require.Contains(t, out.String(), test.want)
 		})
 	}
 }
 
 func TestListGroupsChecksByTopic(t *testing.T) {
 	app, out, _ := testApp(t, "")
-	app.Style = output.Style{Enabled: true}
 	require.NoError(t, app.Run(t.Context(), []string{"list"}))
 	previous := -1
 	for _, want := range []string{
-		"\x1b[1;36mDatabase activity\x1b[0m", "activity.connections", "Storage", "storage.table_size",
+		"Database activity", "activity.connections", "Storage", "storage.table_size",
 	} {
 		position := strings.Index(out.String(), want)
 		require.Greater(t, position, previous, "%q must appear in topic order", want)

@@ -24,6 +24,21 @@ func TestCheckParametersDoNotShadowOptions(t *testing.T) {
 	}
 }
 
+func TestRunOptionsConvertUnderscoresToHyphens(t *testing.T) {
+	app, _, _ := testApp(t, "")
+	require.NoError(t, app.Run(t.Context(), []string{"sql", "activity.idle_transactions"}))
+	check, ok := app.catalogue.GetCheck("activity.idle_transactions")
+	require.True(t, ok)
+	require.Contains(t, check.Parameters, "minimum_duration", "this test needs an underscored parameter")
+
+	_, values, err := parseRunOptions(check, []string{"--minimum-duration", "30s"})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"minimum_duration": "30s"}, values)
+
+	_, _, err = parseRunOptions(check, []string{"--minimum_duration", "30s"})
+	require.ErrorContains(t, err, `unknown option "--minimum_duration"`)
+}
+
 func TestRunOptions(t *testing.T) {
 	const exampleDSN = "postgres://host/db"
 
@@ -160,11 +175,5 @@ func TestConnectionOptions(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, test.want, timeout)
 		})
-	}
-}
-
-func TestParameterNameReversesFlagName(t *testing.T) {
-	for _, name := range []string{"minimum_duration", "database"} {
-		require.Equal(t, name, parameterName("--"+manual.FlagName(name)))
 	}
 }

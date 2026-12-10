@@ -52,8 +52,8 @@ jobs:
           cache-from: type=gha,scope=pgcue-test
           cache-to: type=gha,scope=pgcue-test,mode=max
 
-      - name: Run coverage
-        run: make coverage
+      - name: Generate coverage profile
+        run: make coverage-profile
         env:
           PG_MAJOR_VERSION: 14
           PGCUE_TEST_IMAGE_REPOSITORY: ${{ env.TEST_IMAGE_REPOSITORY }}

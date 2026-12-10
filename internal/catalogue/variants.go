@@ -44,7 +44,7 @@ func (check Check) VariantForEnvironment(environment map[string]string) (SQLVari
 		if version == "" {
 			version = "not installed"
 		}
-		fmt.Fprintf(&details, "\n%s: %s", dependency, version)
+		fmt.Fprintf(&details, "\n%s: %s", dependencyName(dependency), version)
 	}
 	return SQLVariant{}, fmt.Errorf(
 		"check %q: %w for the current environment%s",
@@ -82,11 +82,7 @@ func (variant SQLVariant) Compatibility() string {
 	parts := make([]string, 0, len(dependencies))
 
 	for _, dependency := range dependencies {
-		version := variant.Requires[dependency]
-		if dependency == PostgreSQLDependency {
-			dependency = "PostgreSQL"
-		}
-		parts = append(parts, fmt.Sprintf("%s %s+", dependency, version))
+		parts = append(parts, fmt.Sprintf("%s %s+", dependencyName(dependency), variant.Requires[dependency]))
 	}
 
 	return strings.Join(parts, " with ")

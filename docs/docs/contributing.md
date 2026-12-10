@@ -118,7 +118,7 @@ Run the integration tests on the oldest and newest version each variant supports
 | `make lint` | Runs golangci-lint. |
 | `make test-unit` | Runs the unit tests. |
 | `make test-integration` | Runs every test against PostgreSQL in Docker. Set `PG_MAJOR_VERSION` to choose the version, `14` by default. |
-| `make check-coverage` | Measures coverage from the integration tests. Every file must reach 100%. |
+| `make check-coverage` | Measures integration test coverage and applies the exclusions and thresholds in `.testcoverage.yml`. |
 | `make tidy` | Tidies `go.mod` and `go.sum`. |
 | `make docs` | Regenerates the check and investigation pages and the command help. CI fails when they are out of date. |
 | `make docs-serve` | Serves the existing docs locally. |

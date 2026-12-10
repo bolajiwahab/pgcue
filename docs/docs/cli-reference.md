@@ -11,7 +11,7 @@
 | `pgcue find <terms...>` | Search checks, topics and investigations. |
 | `pgcue describe <id>` | Show the documentation for a check, topic or investigation. |
 | `pgcue topic [topic]` | List topics, or show one. |
-| `pgcue sql <check>` | Show the SQL a check runs on each supported version. |
+| `pgcue sql <check>` | Show the SQL a check runs on each supported version, with placeholders unresolved. |
 | `pgcue doctor` | Report connectivity, privileges and optional extensions. |
 | `pgcue completion <bash\|zsh\|fish>` | Print a shell completion script. |
 | `pgcue version` | Show the installed version. |
@@ -91,7 +91,7 @@ Usage:
       Run a check, or every step of an investigation, without prompts.
 
   pgcue sql <check>
-      Show the SQL variants defined for a check.
+      Show the SQL variants defined for a check; parameters and extension schemas are resolved when it runs.
 
   pgcue topic [topic]
       List topics or display information about a topic.

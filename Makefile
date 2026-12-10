@@ -1,7 +1,7 @@
 PG_MAJOR_VERSION ?= 14
 export PG_MAJOR_VERSION
 
-.PHONY: build fmt fmt-check lint deadcode test-unit test-integration vulncheck tidy tidy-check docs docs-serve docs-check pre-commit coverage check release-check snapshot release release-preview check-coverage
+.PHONY: build fmt fmt-check lint deadcode test-unit test-integration vulncheck tidy tidy-check docs docs-serve docs-check pre-commit check release-check snapshot release release-preview coverage-profile check-coverage
 
 build:
 	go build ./cmd/pgcue
@@ -52,11 +52,10 @@ pre-commit:
 	SKIP=go-format,go-lint,zizmor uv run --locked --only-group tooling --only-group dev --no-build \
 		pre-commit run --show-diff-on-failure --all-files
 
-coverage:
+coverage-profile:
 	./tests/integration/run-integration-test.sh coverage
-	go tool cover -func=coverage.out
 
-check-coverage: coverage
+check-coverage: coverage-profile
 	go tool go-test-coverage --config=.testcoverage.yml
 
 check: fmt-check lint deadcode vulncheck pre-commit test-integration

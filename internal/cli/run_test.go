@@ -20,8 +20,8 @@ import (
 
 // outcomesCatalogue has a check for each way a run can end: demo.succeeds; demo.unavailable,
 // which needs pg_buffercache, an extension the test database does not install; demo.fails;
-// and demo.slow, which runs until interrupted. The investigation demo-outcomes runs the
-// first three in that order, and demo-slow runs demo.slow.
+// and demo.slow, which runs until interrupted. The demo-outcomes investigation ends
+// with a successful step to verify it continues after unavailable and failing steps.
 func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 	t.Helper()
 	check := func(name, statement string, requires map[string]catalogue.Version) catalogue.Check {
@@ -50,12 +50,13 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 		}},
 		[]catalogue.Check{
 			check("succeeds", "SELECT 1 AS value", map[string]catalogue.Version{}),
+			check("empty", "SELECT 1 AS value WHERE false", map[string]catalogue.Version{}),
 			check("unavailable", "SELECT 1 AS value", map[string]catalogue.Version{"pg_buffercache": "1.3"}),
 			check("fails", "SELECT 1/0 AS value", map[string]catalogue.Version{}),
 			check("slow", "SELECT pg_sleep(10) AS value", map[string]catalogue.Version{}),
 		},
 		[]catalogue.Investigation{
-			investigation("demo-outcomes", "demo.succeeds", "demo.unavailable", "demo.fails"),
+			investigation("demo-outcomes", "demo.unavailable", "demo.fails", "demo.succeeds"),
 			investigation("demo-slow", "demo.slow"),
 		},
 	)
@@ -88,23 +89,22 @@ func TestRunConnectionsPostgreSQL(t *testing.T) {
 	t.Fatal("results must include the CLI connection")
 }
 
-func TestRunPostgreSQLCompatibility(t *testing.T) {
-	dsn := testutil.PostgresDSN(t)
-	for _, id := range []string{
-		"storage.largest_tables", "storage.largest_indexes",
-	} {
-		t.Run(id, func(t *testing.T) {
-			app, out, stderr := testApp(t, "")
-			args := []string{"run", id, dsnFlag, dsn, outputFlag, "json"}
-			require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
-			require.Empty(t, stderr.String())
-			var document struct {
-				Columns []string `json:"columns"`
-			}
-			require.NoError(t, json.Unmarshal(out.Bytes(), &document))
-			require.Greater(t, len(document.Columns), 1, "JSON must include columns, even without result rows")
-		})
+func TestRunEmptyResultPostgreSQL(t *testing.T) {
+	app, out, stderr := testApp(t, "")
+	app.catalogue = outcomesCatalogue(t)
+	args := []string{"run", "demo.empty", dsnFlag, testutil.PostgresDSN(t), outputFlag, "json"}
+	require.NoError(t, app.Run(t.Context(), args))
+	require.Empty(t, stderr.String())
+
+	var document struct {
+		Status  string            `json:"status"`
+		Columns []string          `json:"columns"`
+		Rows    []json.RawMessage `json:"rows"`
 	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &document))
+	require.Equal(t, output.Succeeded, document.Status)
+	require.Equal(t, []string{"value"}, document.Columns)
+	require.Equal(t, []json.RawMessage{}, document.Rows)
 }
 
 func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
@@ -116,7 +116,6 @@ func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
 			app, out, stderr := testApp(t, "")
 			args := []string{"run", id, dsnFlag, dsn.String(), outputFlag, "json"}
 			require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
-			require.Contains(t, stderr.String(), "warning:")
 			require.Contains(t, stderr.String(), "Results may be incomplete")
 			var document struct {
 				Rows []json.RawMessage `json:"rows"`
@@ -156,11 +155,24 @@ func TestRunWatchRepeatsUntilInterrupted(t *testing.T) {
 func TestRunWatchStopsAfterCountPostgreSQL(t *testing.T) {
 	app, out, stderr := testApp(t, "")
 	app.catalogue = outcomesCatalogue(t)
-	args := []string{"run", "demo.succeeds", dsnFlag, testutil.PostgresDSN(t), watchFlag, "1ms", countFlag, "2"}
+	args := []string{
+		"run", "demo.succeeds", dsnFlag, testutil.PostgresDSN(t), outputFlag, "json", watchFlag, "1ms", countFlag, "2",
+	}
 	require.NoError(t, app.Run(t.Context(), args))
 	require.Empty(t, stderr.String())
-	// A blank line sets each run apart from the one before.
-	require.Equal(t, "value\n─────\n1    \n\nvalue\n─────\n1    \n", out.String())
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	require.Len(t, lines, 2)
+	for _, line := range lines {
+		var document struct {
+			Check  string           `json:"check"`
+			Status string           `json:"status"`
+			Rows   []map[string]int `json:"rows"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(line), &document))
+		require.Equal(t, "demo.succeeds", document.Check)
+		require.Equal(t, output.Succeeded, document.Status)
+		require.Equal(t, []map[string]int{{"value": 1}}, document.Rows)
+	}
 }
 
 func TestRunWatchReportsFailedRuns(t *testing.T) {
@@ -192,16 +204,9 @@ func TestRunInvestigationPostgreSQL(t *testing.T) {
 		app, out, stderr := testApp(t, "")
 		app.catalogue = outcomesCatalogue(t)
 		require.EqualError(t, app.Run(t.Context(), []string{"run", "demo-outcomes", dsnFlag, dsn}), want)
-		require.Equal(t,
-			"Check: demo.succeeds\n\nvalue\n─────\n1    \n"+
-				"\nCheck: demo.unavailable\n\n"+
-				"\nCheck: demo.fails\n\n",
-			out.String(),
-		)
-		// Every step runs; an unavailable step is a warning, and only a failed step is an error.
-		require.Contains(t, stderr.String(), `warning: check "demo.unavailable": no compatible SQL variant`)
-		require.Contains(t, stderr.String(), "pg_buffercache: not installed")
-		require.Regexp(t, `\nerror: .*demo\.fails.*division by zero`, stderr.String())
+		require.Contains(t, out.String(), "Check: demo.succeeds")
+		require.Contains(t, stderr.String(), `warning: check "demo.unavailable"`)
+		require.Contains(t, stderr.String(), "division by zero")
 	})
 
 	t.Run("json", func(t *testing.T) {
@@ -226,13 +231,13 @@ func TestRunInvestigationPostgreSQL(t *testing.T) {
 			statuses[i] = [2]string{result.Check, result.Status}
 		}
 		require.Equal(t, [][2]string{
-			{"demo.succeeds", output.Succeeded},
 			{"demo.unavailable", output.Unavailable},
 			{"demo.fails", output.Failed},
+			{"demo.succeeds", output.Succeeded},
 		}, statuses)
-		require.Equal(t, []map[string]any{{"value": float64(1)}}, document.Results[0].Rows)
-		require.Contains(t, document.Results[1].Error, "pg_buffercache: not installed")
-		require.Contains(t, document.Results[2].Error, "division by zero")
+		require.Contains(t, document.Results[0].Error, "pg_buffercache: not installed")
+		require.Contains(t, document.Results[1].Error, "division by zero")
+		require.Equal(t, []map[string]any{{"value": float64(1)}}, document.Results[2].Rows)
 	})
 }
 

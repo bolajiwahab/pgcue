@@ -3,6 +3,7 @@ package catalogue
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -71,22 +72,37 @@ func MinimumDependencyVersion(dependency string) (Version, bool) {
 
 // CheckServerVersion reports whether pgcue supports a PostgreSQL major version.
 func CheckServerVersion(major int) error {
-	if major < MinimumPostgreSQLVersion {
-		return fmt.Errorf(
-			"PostgreSQL %d is unsupported; pgcue requires PostgreSQL %d or later",
-			major, MinimumPostgreSQLVersion,
-		)
-	}
-	return nil
+	return CheckDependencyVersion(PostgreSQLDependency, strconv.Itoa(major))
 }
 
 // CheckDependencyVersion reports whether pgcue supports an installed dependency version.
+// CheckServerVersion routes through it so both report an unsupported version the same way.
 func CheckDependencyVersion(dependency, actual string) error {
 	minimum, _ := MinimumDependencyVersion(dependency)
 	if VersionAtLeast(dependency, actual, minimum) {
 		return nil
 	}
-	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", dependency, actual, dependency, minimum)
+	name := dependencyName(dependency)
+	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", name, actual, name, minimum)
+}
+
+// dependencyName is how a dependency is written in messages, where that differs from
+// the identifier the catalogue uses.
+func dependencyName(dependency string) string {
+	if dependency == PostgreSQLDependency {
+		return "PostgreSQL"
+	}
+	return dependency
+}
+
+// ExtensionDependencies returns the dependencies that are installable extensions.
+// PostgreSQL is a dependency but not an extension: its version comes from the
+// connection rather than from pg_extension, so looking it up would record an empty
+// version and hide the server's own.
+func ExtensionDependencies(dependencies []string) []string {
+	return slices.DeleteFunc(slices.Clone(dependencies), func(dependency string) bool {
+		return dependency == PostgreSQLDependency
+	})
 }
 
 // VersionAtLeast reports whether actual meets minimum.

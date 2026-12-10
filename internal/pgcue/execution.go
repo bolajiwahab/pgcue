@@ -48,10 +48,7 @@ func (s *Session) inspectEnvironment(ctx context.Context, dependencies []string)
 			extensions:     map[string]postgres.Extension{},
 		}
 	}
-	for _, dependency := range dependencies {
-		if dependency == catalogue.PostgreSQLDependency {
-			continue
-		}
+	for _, dependency := range catalogue.ExtensionDependencies(dependencies) {
 		if _, checked := s.environment.extensions[dependency]; checked {
 			continue
 		}
@@ -93,7 +90,7 @@ func executeCheck(
 	if err := catalogue.CheckServerVersion(environment.connectionInfo.ServerMajorVersion); err != nil {
 		return postgres.Result{}, err
 	}
-	for _, dependency := range check.Dependencies() {
+	for _, dependency := range catalogue.ExtensionDependencies(check.Dependencies()) {
 		extension := environment.extensions[dependency]
 		if !extension.Installed() {
 			continue

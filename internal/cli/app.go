@@ -87,9 +87,10 @@ func offlineCommands() map[string]builtInCommand {
 			handler:     (*App).printHelp,
 		},
 		"sql": {
-			usage:       "sql <check>",
-			description: "Show the SQL variants defined for a check.",
-			minArgs:     1, maxArgs: 1,
+			usage: "sql <check>",
+			description: "Show the SQL variants defined for a check; " +
+				"parameters and extension schemas are resolved when it runs.",
+			minArgs: 1, maxArgs: 1,
 			complete: completeCheck,
 			handler:  (*App).printSQL, requiresCatalogue: true,
 		},

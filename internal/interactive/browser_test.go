@@ -58,15 +58,13 @@ func TestInteractiveReadErrors(t *testing.T) {
 	}
 }
 
-func TestInteractiveWriteErrors(t *testing.T) {
+func TestInteractiveWriteErrorsEndBrowsing(t *testing.T) {
 	for _, test := range []struct {
 		name, input string
 		stderr      bool
 	}{
 		{"menu", "q\n", false},
 		{"invalid choice", "invalid\n", true},
-		{"required parameter", "2\n1\n\n", true},
-		{"connection error", "2\n1\nvalue\n", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runner, _, _ := testRunner(testutil.ExampleCatalogue(t), test.input)

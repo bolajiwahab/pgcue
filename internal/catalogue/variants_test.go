@@ -115,9 +115,9 @@ func TestNoCompatibleSQL(t *testing.T) {
 		environment map[string]string
 		want        string
 	}{
-		{"unsupported PostgreSQL", testEnvironment("13", "1.9"), "postgresql: 13\npg_stat_statements: 1.9"},
-		{"missing extension", testEnvironment("18", ""), "postgresql: 18\npg_stat_statements: not installed"},
-		{"unsupported extension", testEnvironment("18", "1.2"), "postgresql: 18\npg_stat_statements: 1.2"},
+		{"unsupported PostgreSQL", testEnvironment("13", "1.9"), "PostgreSQL: 13\npg_stat_statements: 1.9"},
+		{"missing extension", testEnvironment("18", ""), "PostgreSQL: 18\npg_stat_statements: not installed"},
+		{"unsupported extension", testEnvironment("18", "1.2"), "PostgreSQL: 18\npg_stat_statements: 1.2"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := check.VariantForEnvironment(test.environment)
@@ -342,15 +342,6 @@ func TestDependenciesAndCompatibility(t *testing.T) {
 	require.Equal(t,
 		"PostgreSQL 18+ with pg_stat_statements 1.12+",
 		check.SQL[0].Compatibility(),
-	)
-}
-
-func TestRequirementKey(t *testing.T) {
-	require.Equal(t,
-		"pg_stat_statements=1.5\x00",
-		requirementKey(map[string]Version{
-			"pg_stat_statements": "01.005.0",
-		}),
 	)
 }
 

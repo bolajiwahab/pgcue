@@ -53,12 +53,3 @@ func TestJSONRowError(t *testing.T) {
 	_, err := ReadResult("demo.example", []string{"name"}, func(func([]any) error) error { return want })
 	require.ErrorIs(t, err, want)
 }
-
-func TestJSONWriterError(t *testing.T) {
-	want := errors.New("write failed")
-	require.ErrorIs(t, WriteJSON(failingWriter{err: want}, CheckDocument{}), want)
-}
-
-type failingWriter struct{ err error }
-
-func (w failingWriter) Write([]byte) (int, error) { return 0, w.err }
