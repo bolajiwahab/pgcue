@@ -86,6 +86,14 @@ func CheckDependencyVersion(dependency, actual string) error {
 	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", name, actual, name, minimum)
 }
 
+// invalidVersionHint explains the accepted form where the identifier alone does not.
+func invalidVersionHint(dependency string) string {
+	if dependency == PostgreSQLDependency {
+		return "; only major versions are supported"
+	}
+	return ""
+}
+
 // dependencyName is how a dependency is written in messages, where that differs from
 // the identifier the catalogue uses.
 func dependencyName(dependency string) string {

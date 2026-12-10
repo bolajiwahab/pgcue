@@ -280,7 +280,9 @@ func validateDependency(dependency string, version Version) (bool, error) {
 
 	comparison, valid := compareVersions(dependency, string(version), string(minimum))
 	if !valid {
-		return false, fmt.Errorf("has invalid %s version %q", dependency, version)
+		return false, fmt.Errorf(
+			"has invalid %s version %q%s", dependency, version, invalidVersionHint(dependency),
+		)
 	}
 	if comparison < 0 {
 		return false, fmt.Errorf("requires %s %s, below the supported minimum %s", dependency, version, minimum)

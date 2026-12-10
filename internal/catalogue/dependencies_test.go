@@ -16,11 +16,6 @@ func TestDependencyVersionSupport(t *testing.T) {
 			PostgreSQLDependency, "13",
 			"PostgreSQL 13 is unsupported; pgcue requires PostgreSQL 14 or later",
 		},
-		// Only major versions are supported for PostgreSQL, so a dotted version is rejected.
-		{
-			PostgreSQLDependency, "18.1",
-			"PostgreSQL 18.1 is unsupported; pgcue requires PostgreSQL 14 or later",
-		},
 		{"pg_stat_statements", "1.5", ""},
 		{"pg_stat_statements", "1.12", ""},
 		{
