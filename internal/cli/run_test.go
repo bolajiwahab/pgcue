@@ -11,12 +11,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/bolajiwahab/pgcue/internal/catalogue"
 	"github.com/bolajiwahab/pgcue/internal/output"
 	"github.com/bolajiwahab/pgcue/internal/testutil"
 )
+
+const slowCheckSQL = "SELECT pg_sleep(10) AS value"
 
 func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 	t.Helper()
@@ -50,7 +53,7 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 			// The test database leaves pg_buffercache uninstalled, so this check is unavailable.
 			check("unavailable", "SELECT 1 AS value", map[string]catalogue.Version{"pg_buffercache": "1.3"}),
 			check("fails", "SELECT 1/0 AS value", map[string]catalogue.Version{}),
-			check("slow", "SELECT pg_sleep(10) AS value", map[string]catalogue.Version{}),
+			check("slow", slowCheckSQL, map[string]catalogue.Version{}),
 		},
 		[]catalogue.Investigation{
 			investigation("demo-outcomes", "demo.unavailable", "demo.fails", "demo.succeeds"),
@@ -259,6 +262,7 @@ func TestRunInvestigationConnectionFailure(t *testing.T) {
 
 func TestRunInterruptedDuringQueryReportsNothing(t *testing.T) {
 	dsn := testutil.PostgresDSN(t)
+	observer := testutil.ConnectPostgres(t)
 	for _, args := range [][]string{
 		{"run", "demo.slow", outputFlag, "json"},
 		{"run", "demo.slow", watchFlag, "1s"},
@@ -268,8 +272,31 @@ func TestRunInterruptedDuringQueryReportsNothing(t *testing.T) {
 			app, out, stderr := testApp(t, "")
 			app.catalogue = outcomesCatalogue(t)
 			ctx, cancel := context.WithCancel(t.Context())
-			time.AfterFunc(200*time.Millisecond, cancel)
-			require.ErrorIs(t, app.Run(ctx, slices.Concat(args, []string{dsnFlag, dsn})), context.Canceled)
+			done := make(chan struct{})
+			var runErr error
+			go func() {
+				defer close(done)
+				runErr = app.Run(ctx, slices.Concat(args, []string{dsnFlag, dsn}))
+			}()
+			defer func() {
+				cancel()
+				<-done
+			}()
+
+			require.EventuallyWithT(t, func(collect *assert.CollectT) {
+				var running bool
+				err := observer.QueryRow(ctx, `
+					SELECT EXISTS (
+						SELECT FROM pg_catalog.pg_stat_activity
+						WHERE state = 'active' AND query = $1
+					)`, slowCheckSQL).Scan(&running)
+				require.NoError(collect, err)
+				require.True(collect, running, "the check query must start before cancellation")
+			}, 5*time.Second, 10*time.Millisecond)
+			cancel()
+			<-done
+
+			require.ErrorIs(t, runErr, context.Canceled)
 			require.Empty(t, out.String(), "an interrupted run writes no result")
 			require.Empty(t, stderr.String(), "an interrupted run is not reported as failed")
 		})

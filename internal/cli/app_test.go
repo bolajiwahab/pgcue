@@ -91,7 +91,6 @@ func TestCatalogueCommands(t *testing.T) {
 		{"describe", "storage.table_size"},
 		{"sql", "storage.table_size"},
 		{"topic"},
-		{"find", "connections"},
 		{"investigate"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {

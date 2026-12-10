@@ -18,6 +18,7 @@ func TestFindOffline(t *testing.T) {
 		want  string
 	}{
 		{[]string{"connection", "exhaustion"}, "pgcue investigate connection-exhaustion"},
+		{[]string{"connections"}, "activity.connections"},
 		{[]string{"no-such-pgcue-entry"}, "No topics, investigations, or checks found"},
 	} {
 		t.Run(strings.Join(test.terms, " "), func(t *testing.T) {

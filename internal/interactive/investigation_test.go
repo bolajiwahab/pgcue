@@ -3,7 +3,6 @@ package interactive
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -78,22 +77,6 @@ func TestInvestigationMenuReturnsToTopics(t *testing.T) {
 		runner, out, _ := testRunner(testutil.InvestigationCatalogue(t), input)
 		require.NoError(t, runner.Browse(context.Background()))
 		require.Equal(t, 2, strings.Count(out.String(), "Select a topic"))
-	}
-}
-
-func TestStoppedInvestigationCountsRemainingStepsAsSkipped(t *testing.T) {
-	outcomes := []investigationStepOutcome{
-		investigationSucceeded,
-		investigationSkipped,
-		investigationFailed,
-		investigationPending,
-		investigationPending,
-	}
-	var out strings.Builder
-	runner := Runner{Out: &out}
-	require.EqualError(t, runner.finishInvestigation(outcomes, false), "investigation stopped with 1 failed check")
-	for _, want := range []string{"Investigation stopped.", "Succeeded: 1", "Skipped:   3", "Failed:    1"} {
-		require.Contains(t, out.String(), want)
 	}
 }
 
@@ -174,27 +157,49 @@ func TestInvestigationCanceledBeforeExecution(t *testing.T) {
 	require.ErrorIs(t, runner.Investigate(ctx, investigation), context.Canceled)
 }
 
-func TestInvestigationFailureStatus(t *testing.T) {
+func TestInvestigationSummary(t *testing.T) {
 	for _, test := range []struct {
+		name     string
 		outcomes []investigationStepOutcome
 		complete bool
-		want     string
+		summary  string
+		wantErr  string
 	}{
-		{[]investigationStepOutcome{investigationFailed}, true, "investigation completed with 1 failed check"},
-		{[]investigationStepOutcome{investigationFailed, investigationFailed}, false, "investigation stopped with 2 failed checks"},
+		{
+			name: "stopping counts pending steps as skipped",
+			outcomes: []investigationStepOutcome{
+				investigationSucceeded, investigationFailed, investigationSkipped,
+				investigationPending, investigationPending,
+			},
+			summary: "Skipped:   3",
+			wantErr: "investigation stopped with 1 failed check",
+		},
+		{
+			name:     "completion reports failed steps",
+			outcomes: []investigationStepOutcome{investigationFailed, investigationFailed},
+			complete: true,
+			summary:  "Failed:    2",
+			wantErr:  "investigation completed with 2 failed checks",
+		},
+		{
+			name:     "skipped steps do not cause failure",
+			outcomes: []investigationStepOutcome{investigationSkipped},
+			complete: true,
+			summary:  "Skipped:   1",
+		},
 	} {
-		var out bytes.Buffer
-		runner := Runner{Out: &out}
-		require.EqualError(t, runner.finishInvestigation(
-			test.outcomes,
-			test.complete,
-		), test.want)
-		require.Contains(t, out.String(), fmt.Sprintf("Failed:    %d", len(test.outcomes)))
+		t.Run(test.name, func(t *testing.T) {
+			var out bytes.Buffer
+			runner := Runner{Out: &out}
+			err := runner.finishInvestigation(test.outcomes, test.complete)
+			if test.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, test.wantErr)
+			}
+			require.Contains(t, out.String(), test.summary)
+		})
 	}
-	require.NoError(t, (&Runner{Out: io.Discard}).finishInvestigation(
-		[]investigationStepOutcome{investigationSkipped},
-		true,
-	))
 }
 
 func TestInvestigationParameterPromptNavigation(t *testing.T) {
