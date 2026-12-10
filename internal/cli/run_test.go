@@ -18,10 +18,6 @@ import (
 	"github.com/bolajiwahab/pgcue/internal/testutil"
 )
 
-// outcomesCatalogue has a check for each way a run can end: demo.succeeds; demo.unavailable,
-// which needs pg_buffercache, an extension the test database does not install; demo.fails;
-// and demo.slow, which runs until interrupted. The demo-outcomes investigation ends
-// with a successful step to verify it continues after unavailable and failing steps.
 func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 	t.Helper()
 	check := func(name, statement string, requires map[string]catalogue.Version) catalogue.Check {
@@ -51,6 +47,7 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 		[]catalogue.Check{
 			check("succeeds", "SELECT 1 AS value", map[string]catalogue.Version{}),
 			check("empty", "SELECT 1 AS value WHERE false", map[string]catalogue.Version{}),
+			// The test database leaves pg_buffercache uninstalled, so this check is unavailable.
 			check("unavailable", "SELECT 1 AS value", map[string]catalogue.Version{"pg_buffercache": "1.3"}),
 			check("fails", "SELECT 1/0 AS value", map[string]catalogue.Version{}),
 			check("slow", "SELECT pg_sleep(10) AS value", map[string]catalogue.Version{}),
@@ -126,7 +123,6 @@ func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
 	}
 }
 
-// renderCounter cancels watching once it has received the table header renders times.
 type renderCounter struct {
 	renders int
 	cancel  context.CancelFunc
@@ -190,7 +186,6 @@ func TestRunWatchReportsFailedRuns(t *testing.T) {
 				watchFlag, "1ms", countFlag, strconv.Itoa(test.count),
 			}
 			require.EqualError(t, app.Run(t.Context(), args), test.want)
-			// Watching reports each failed run and carries on.
 			require.Equal(t, test.count, strings.Count(stderr.String(), "error: connect to PostgreSQL"))
 		})
 	}
@@ -254,7 +249,6 @@ func TestRunInvestigationConnectionFailure(t *testing.T) {
 		app, out, _ := testApp(t, "")
 		err := app.Run(t.Context(), slices.Concat(args, []string{outputFlag, "json"}))
 		require.ErrorContains(t, err, "connect to PostgreSQL")
-		// The run still writes its document, with the error instead of results.
 		var document map[string]any
 		require.NoError(t, json.Unmarshal(out.Bytes(), &document))
 		require.Equal(t, "connection-exhaustion", document["investigation"])
@@ -274,7 +268,6 @@ func TestRunInterruptedDuringQueryReportsNothing(t *testing.T) {
 			app, out, stderr := testApp(t, "")
 			app.catalogue = outcomesCatalogue(t)
 			ctx, cancel := context.WithCancel(t.Context())
-			// Interrupt while demo.slow's query runs.
 			time.AfterFunc(200*time.Millisecond, cancel)
 			require.ErrorIs(t, app.Run(ctx, slices.Concat(args, []string{dsnFlag, dsn})), context.Canceled)
 			require.Empty(t, out.String(), "an interrupted run writes no result")

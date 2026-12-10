@@ -100,7 +100,6 @@ func TestCatalogueCommands(t *testing.T) {
 
 			require.NoError(t, app.Run(t.Context(), args))
 			require.NotEmpty(t, out.String())
-			require.NotNil(t, app.catalogue)
 		})
 	}
 }

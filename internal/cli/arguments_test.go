@@ -11,7 +11,6 @@ import (
 	"github.com/bolajiwahab/pgcue/internal/manual"
 )
 
-// Check parameters become run options, so they must not shadow the CLI's own options.
 func TestCheckParametersDoNotShadowOptions(t *testing.T) {
 	catalog, err := catalogue.LoadCatalogue()
 	require.NoError(t, err)

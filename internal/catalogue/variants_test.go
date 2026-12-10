@@ -9,8 +9,6 @@ import (
 
 const pgStatStatementsDependency = "pg_stat_statements"
 
-// testVariant requires the given PostgreSQL and pg_stat_statements versions, omitting
-// empty ones. Its statement names those requirements, such as "16/1.9" or "16/".
 func testVariant(postgres, statements string) SQLVariant {
 	requires := map[string]Version{}
 	if postgres != "" {
@@ -19,10 +17,10 @@ func testVariant(postgres, statements string) SQLVariant {
 	if statements != "" {
 		requires[pgStatStatementsDependency] = Version(statements)
 	}
+	// The statement identifies the variant in selection assertions.
 	return SQLVariant{Requires: requires, Statement: postgres + "/" + statements}
 }
 
-// testEnvironment reports the installed PostgreSQL and pg_stat_statements versions, omitting empty ones.
 func testEnvironment(postgres, statements string) map[string]string {
 	environment := map[string]string{}
 	if postgres != "" {
@@ -84,7 +82,6 @@ func TestSQLSelection(t *testing.T) {
 			[]selection{{"16", "", "16/"}, {"16", "1.9", "16/1.9"}},
 		},
 	} {
-		// Declaration order must not affect selection.
 		for _, order := range []string{"declared", "reversed"} {
 			var check Check
 			for _, variant := range test.variants {

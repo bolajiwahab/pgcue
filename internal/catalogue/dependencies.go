@@ -76,7 +76,6 @@ func CheckServerVersion(major int) error {
 }
 
 // CheckDependencyVersion reports whether pgcue supports an installed dependency version.
-// CheckServerVersion routes through it so both report an unsupported version the same way.
 func CheckDependencyVersion(dependency, actual string) error {
 	minimum, _ := MinimumDependencyVersion(dependency)
 	if VersionAtLeast(dependency, actual, minimum) {

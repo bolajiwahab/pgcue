@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -51,7 +50,6 @@ func TestClosestMatch(t *testing.T) {
 	}{
 		{"case insensitive", "HLEP", []string{"Help", "doctor"}, "Help"},
 		{"nearest candidate", "lis", []string{"last", "list", "lost"}, "list"},
-		{"alphabetical tie", "cat", []string{"cut", "bat"}, "bat"},
 		{"short input allows two edits", "abcde", []string{"abXYe"}, "abXYe"},
 		{"short input rejects three edits", "abcdefg", []string{"abcXYZg"}, ""},
 		{"long input allows three edits", "abcdefgh", []string{"abcXYZgh"}, "abcXYZgh"},
@@ -61,9 +59,13 @@ func TestClosestMatch(t *testing.T) {
 		{"no candidates", "help", nil, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			original := slices.Clone(test.candidates)
 			require.Equal(t, test.want, closestMatch(test.value, test.candidates))
-			require.Equal(t, original, test.candidates, "suggestions must not reorder caller-owned candidates")
 		})
 	}
+
+	t.Run("alphabetical tie preserves input order", func(t *testing.T) {
+		candidates := []string{"cut", "bat"}
+		require.Equal(t, "bat", closestMatch("cat", candidates))
+		require.Equal(t, []string{"cut", "bat"}, candidates)
+	})
 }

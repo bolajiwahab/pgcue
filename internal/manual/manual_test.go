@@ -27,7 +27,6 @@ func testCheck() catalogue.Check {
 			"connections":   "Session count.",
 			"database_name": "Database the sessions belong to.",
 		},
-		// database_name is underscored so the documented command shows the hyphenated flag.
 		Parameters: map[string]catalogue.Parameter{
 			"database_name": {
 				Type: catalogue.StringParameter, Required: true, Description: "Database to inspect.",
@@ -112,13 +111,19 @@ Result semantics:
 
 func TestSQLManual(t *testing.T) {
 	check := testCheck()
-	check.SQL = append(check.SQL, catalogue.SQLVariant{
-		Requires: map[string]catalogue.Version{
-			catalogue.PostgreSQLDependency: "16",
-			"pg_stat_statements":           "1.9",
+	check.SQL = []catalogue.SQLVariant{
+		{
+			Requires:  map[string]catalogue.Version{catalogue.PostgreSQLDependency: "14"},
+			Statement: "SELECT @database_name AS database_name, 1 AS connections LIMIT @limit",
 		},
-		Statement: "SELECT @database_name AS database_name, 2 AS connections LIMIT @limit",
-	})
+		{
+			Requires: map[string]catalogue.Version{
+				catalogue.PostgreSQLDependency: "16",
+				"pg_stat_statements":           "1.9",
+			},
+			Statement: "SELECT @database_name AS database_name, 2 AS connections LIMIT @limit",
+		},
+	}
 
 	var out bytes.Buffer
 	require.NoError(t, SQL(&out, check))

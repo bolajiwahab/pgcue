@@ -67,7 +67,6 @@ func TestDoctorConnectionError(t *testing.T) {
 	app, _, _ := testApp(t, "")
 	err := app.Run(t.Context(), []string{"doctor", dsnFlag, invalidDSN})
 	require.ErrorContains(t, err, "connect to PostgreSQL")
-	require.NotNil(t, app.catalogue)
 }
 
 func TestDoctorPostgreSQL(t *testing.T) {

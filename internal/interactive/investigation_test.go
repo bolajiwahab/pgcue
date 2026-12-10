@@ -240,7 +240,6 @@ func TestInvestigationCountsFailedStepsPostgreSQL(t *testing.T) {
 
 	require.EqualError(t, runner.Investigate(t.Context(), investigation), "investigation completed with 1 failed check")
 	require.Contains(t, stderr.String(), "division by zero")
-	// The connection is described before the first step only.
 	require.Equal(t, 1, strings.Count(out.String(), "Connected"))
 	for _, want := range []string{"Succeeded: 1", "Skipped:   0", "Failed:    1"} {
 		require.Contains(t, out.String(), want)
