@@ -42,7 +42,7 @@ jobs:
           source_version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' internal/cli/version.go)
           if [[ "${source_version}" != "${version}" ]]; then
             echo "::error::internal/cli/version.go has version ${source_version}, not ${version}." \
-              "Release with make prepare-release."
+              "Release with make release."
             exit 1
           fi
           prerelease=false

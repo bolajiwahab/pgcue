@@ -6,7 +6,7 @@ import (
 	"runtime"
 )
 
-// version is the release version. make prepare-release updates it.
+// version is updated by make release.
 const version = "0.1.0"
 
 func (app *App) printVersion(context.Context, []string, []string) error {

@@ -41,8 +41,6 @@ func (app *App) runCommand(ctx context.Context, args, options []string) error {
 	})
 }
 
-// resolveRunTarget runs an investigation's steps with their defaults, since investigations
-// never use checks with required parameters.
 func (app *App) resolveRunTarget(id string, options []string) (runTarget, runOptions, error) {
 	if investigation, ok := app.catalogue.GetInvestigation(id); ok {
 		parsed, _, err := parseOptions(options, runFlags, optionsHint)
@@ -153,8 +151,6 @@ func checkServer(ctx context.Context, session *pgcue.Session) error {
 	return catalogue.CheckServerVersion(server.ServerMajorVersion)
 }
 
-// stepResult records how a step ended. A check this server cannot run is unavailable,
-// not failed.
 func stepResult(check string, result output.Result, err error) output.Result {
 	if err == nil {
 		result.Check, result.Status = check, output.Succeeded
@@ -166,8 +162,6 @@ func stepResult(check string, result output.Result, err error) output.Result {
 	return output.Result{Check: check, Status: output.Failed, Error: err.Error()}
 }
 
-// reportStep reports an unavailable or failed step of a table run as it happens; JSON output
-// carries it in the document instead.
 func (app *App) reportStep(result output.Result, format string) error {
 	if format != tableFormat {
 		return nil
@@ -219,7 +213,6 @@ func (app *App) renderStep(
 	})
 }
 
-// collectStep runs the step and collects its result for JSON output.
 func collectStep(ctx context.Context, session *pgcue.Session, step runStep) (output.Result, error) {
 	var collected output.Result
 	err := session.Execute(ctx, step.check, step.arguments, func(result postgres.Result) (err error) {
@@ -263,8 +256,7 @@ func (app *App) watch(ctx context.Context, session *pgcue.Session, target runTar
 	return nil
 }
 
-// watchOnce runs the target once and reports a failed run rather than returning it. It
-// returns an error only when interrupted.
+// watchOnce reports run failures and returns cancellation or write errors.
 func (app *App) watchOnce(
 	ctx context.Context,
 	session *pgcue.Session,
@@ -282,7 +274,6 @@ func (app *App) watchOnce(
 	return false, app.printError(runErr.Error())
 }
 
-// sleep waits for interval unless ctx ends first.
 func sleep(ctx context.Context, interval time.Duration) error {
 	timer := time.NewTimer(interval)
 	defer timer.Stop()

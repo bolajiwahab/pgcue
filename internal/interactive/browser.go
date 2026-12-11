@@ -149,8 +149,6 @@ func (runner *Runner) runInteractiveCheck(
 	return checkSucceeded, err
 }
 
-// executeCheck connects before writing and stops before querying if the separator
-// cannot be written. Guidance is added only after successful result consumption.
 func (runner *Runner) executeCheck(ctx context.Context, check catalogue.Check, arguments pgx.NamedArgs) error {
 	if err := runner.Session.Connect(ctx); err != nil {
 		return err
