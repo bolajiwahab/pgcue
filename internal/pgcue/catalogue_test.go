@@ -18,7 +18,6 @@ import (
 // testedPostgreSQLVersions are the PostgreSQL versions in the CI test matrix.
 var testedPostgreSQLVersions = []int{14, 15, 16, 17, 18}
 
-// requiredValues supplies the parameters that have no defaults.
 var requiredValues = map[string]string{"schema": "public", "table": "pgcue_check"}
 
 // TestEverySQLVariantRunsInCI fails when a variant would never be selected on a tested
@@ -38,8 +37,6 @@ func TestEverySQLVariantRunsInCI(t *testing.T) {
 	}
 }
 
-// TestCatalogueOnPostgreSQL runs every check with the server's default extension
-// versions, then each variant this server selects with its minimum extension versions.
 // Extensions are installed in a non-public schema to exercise schema placeholders.
 func TestCatalogueOnPostgreSQL(t *testing.T) {
 	catalog, err := catalogue.LoadCatalogue()
@@ -90,7 +87,6 @@ func testMinimumExtensionVersions(t *testing.T, catalog *catalogue.Catalogue, se
 	}
 }
 
-// skipReason explains why this server cannot run variant, or returns an empty string.
 func skipReason(t *testing.T, server *pgx.Conn, check catalogue.Check, variant catalogue.SQLVariant, major int) string {
 	t.Helper()
 	if !selects(check, variant, major) {

@@ -35,7 +35,7 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 		case strings.HasSuffix(filename, ".yml"):
 			return fmt.Errorf("unsupported knowledge document %q: use the .yaml extension", filename)
 		case !strings.HasSuffix(filename, ".yaml"):
-			return nil // Such as embed.go.
+			return nil
 		}
 
 		content, err := fs.ReadFile(knowledgeFS, filename)

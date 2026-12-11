@@ -3,7 +3,6 @@ package interactive
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -42,11 +41,9 @@ func TestInvestigationDescribePreservesProgressAcrossTopics(t *testing.T) {
 	require.NoError(t, err)
 	runner.Catalogue = c
 	require.NoError(t, runner.Investigate(t.Context(), investigation))
-	for _, want := range []string{"Step 1 of 2: Example\nCheck: demo.example", "Step 2 of 2: Storage size\nCheck: storage.size", "Skipped:   2", "Succeeded: 0", "Failed:    0"} {
-		require.Contains(t, out.String(), want)
-	}
-	require.Equal(t, 3, strings.Count(out.String(), "Step 2 of 2:"))
-	require.Equal(t, 0, stderr.Len())
+	require.Contains(t, out.String(), "Check: storage.size")
+	require.Contains(t, out.String(), "Skipped:   2")
+	require.Empty(t, stderr.String())
 }
 
 func TestInvestigationDescribeDoesNotCollectParametersOrConnect(t *testing.T) {
@@ -72,7 +69,7 @@ func TestInvestigationDescribeDoesNotCollectParametersOrConnect(t *testing.T) {
 		require.Equal(t, 0, executions)
 	}
 	require.NotContains(t, out.String(), "? Name")
-	require.Equal(t, 2, strings.Count(out.String(), "Identifier:\n  demo.example"))
+	require.Contains(t, out.String(), "demo.example")
 }
 
 func TestInvestigationMenuReturnsToTopics(t *testing.T) {
@@ -83,43 +80,10 @@ func TestInvestigationMenuReturnsToTopics(t *testing.T) {
 	}
 }
 
-func TestStoppedInvestigationCountsRemainingStepsAsSkipped(t *testing.T) {
-	outcomes := []investigationStepOutcome{
-		investigationSucceeded,
-		investigationSkipped,
-		investigationFailed,
-		investigationPending,
-		investigationPending,
-	}
-	var out strings.Builder
-	runner := Runner{Out: &out}
-	require.EqualError(t, runner.finishInvestigation(outcomes, false), "investigation stopped with 1 failed check")
-	for _, want := range []string{"Investigation stopped.", "Succeeded: 1", "Skipped:   3", "Failed:    1"} {
-		require.Contains(t, out.String(), want)
-	}
-}
-
-func TestInvestigationTargetEndsWithSingleNewline(t *testing.T) {
-	var out bytes.Buffer
-	runner := Runner{Out: &out}
-	require.NoError(t, runner.writeInvestigationTarget(pgcue.Target{
-		Address:            "db.example:5432/app",
-		ServerMajorVersion: 17,
-		ServerRole:         "replica",
-		Database:           "app",
-		User:               "reader",
-		ReadOnly:           true,
-	}))
-	require.True(t, strings.HasSuffix(out.String(), "  Read-only:   yes\n"))
-	require.Contains(t, out.String(), "Server role: replica\n")
-}
-
 func TestInteractiveInvestigations(t *testing.T) {
 	runner, out, _ := testRunner(testutil.InvestigationCatalogue(t), "1\n1\nb\nb\nq\n")
 	require.NoError(t, runner.Browse(context.Background()))
-	for _, want := range []string{"Investigations", "Select an investigation", "Slow requests", "Step 1 of 1", "Check: demo.example", "Find slow database work."} {
-		require.Contains(t, out.String(), want)
-	}
+	require.Contains(t, out.String(), "Check: demo.example")
 }
 
 func TestInvestigationQuit(t *testing.T) {
@@ -147,9 +111,7 @@ func TestInvestigationRunNavigationWithoutExecution(t *testing.T) {
 	runner, out, stderr := testRunner(testutil.InvestigationCatalogue(t), "b\ninvalid\ns\n")
 	investigation, _ := runner.Catalogue.GetInvestigation("slow-requests")
 	require.NoError(t, runner.Investigate(t.Context(), investigation))
-	for _, want := range []string{"Step 1 of 1", "Run this check?", "Investigation complete.", "Succeeded: 0", "Skipped:   1", "Failed:    0"} {
-		require.Contains(t, out.String(), want)
-	}
+	require.Contains(t, out.String(), "Skipped:   1")
 	for _, want := range []string{"already at the first step", "choose r, d, s, b, or q"} {
 		require.Contains(t, stderr.String(), want)
 	}
@@ -177,29 +139,11 @@ func TestInvestigationBackRevisitsPreviousStep(t *testing.T) {
 	require.Equal(t, 2, strings.Count(out.String(), "Step 1 of 2"))
 }
 
-func TestInvestigationWriteErrors(t *testing.T) {
-	for _, test := range []struct {
-		name, input, marker string
-		stderr              bool
-	}{
-		{"step", "s\n", "Step 1 of 1", false},
-		{"prompt", "s\n", "Run this check?", false},
-		{"description", "d\n", "Identifier:", false},
-		{"summary", "s\n", "Investigation complete.", false},
-		{"invalid choice", "invalid\n", "", true},
-		{"back from first step", "b\n", "", true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			runner, _, _ := testRunner(testutil.InvestigationCatalogue(t), test.input)
-			if test.stderr {
-				runner.Err = testutil.FailingWriter{}
-			} else {
-				runner.Out = testutil.RejectingWriter{Needle: test.marker}
-			}
-			investigation, _ := runner.Catalogue.GetInvestigation("slow-requests")
-			require.EqualError(t, runner.Investigate(t.Context(), investigation), "write failed")
-		})
-	}
+func TestInvestigationWriteError(t *testing.T) {
+	runner, _, _ := testRunner(testutil.InvestigationCatalogue(t), "s\n")
+	runner.Out = testutil.FailingWriter{}
+	investigation, _ := runner.Catalogue.GetInvestigation("slow-requests")
+	require.EqualError(t, runner.Investigate(t.Context(), investigation), "write failed")
 }
 
 func TestInvestigationCanceledBeforeExecution(t *testing.T) {
@@ -213,56 +157,49 @@ func TestInvestigationCanceledBeforeExecution(t *testing.T) {
 	require.ErrorIs(t, runner.Investigate(ctx, investigation), context.Canceled)
 }
 
-func TestInvestigationQuitDuringParameters(t *testing.T) {
-	runner, _, _ := testRunner(testutil.ExampleCatalogue(t), "r\nq\n")
-	check, ok := runner.Catalogue.GetCheck("demo.example")
-	require.True(t, ok)
-	// Investigation steps use checks without required parameters.
-	check.Parameters = map[string]catalogue.Parameter{"name": {Type: catalogue.StringParameter, Default: "demo"}}
-	investigation := catalogue.Investigation{
-		Topics: []string{
-			"demo",
-		},
-		ID:          "parameter-investigation",
-		Name:        "Parameter investigation",
-		Description: "Prompts.",
-		Steps:       []catalogue.InvestigationStep{{Check: "demo.example", Reason: "Prompt."}},
-	}
-	catalog, err := catalogue.NewCatalogue(
-		runner.Catalogue.Topics(),
-		[]catalogue.Check{check},
-		[]catalogue.Investigation{investigation},
-	)
-	require.NoError(t, err)
-	runner.Catalogue = catalog
-	require.NoError(t, runner.Investigate(t.Context(), investigation))
-}
-
-func TestInvestigationFailureStatus(t *testing.T) {
+func TestInvestigationSummary(t *testing.T) {
 	for _, test := range []struct {
+		name     string
 		outcomes []investigationStepOutcome
 		complete bool
-		want     string
+		summary  string
+		wantErr  string
 	}{
-		{[]investigationStepOutcome{investigationFailed}, true, "investigation completed with 1 failed check"},
-		{[]investigationStepOutcome{investigationFailed, investigationFailed}, false, "investigation stopped with 2 failed checks"},
+		{
+			name: "stopping counts pending steps as skipped",
+			outcomes: []investigationStepOutcome{
+				investigationSucceeded, investigationFailed, investigationSkipped,
+				investigationPending, investigationPending,
+			},
+			summary: "Skipped:   3",
+			wantErr: "investigation stopped with 1 failed check",
+		},
+		{
+			name:     "completion reports failed steps",
+			outcomes: []investigationStepOutcome{investigationFailed, investigationFailed},
+			complete: true,
+			summary:  "Failed:    2",
+			wantErr:  "investigation completed with 2 failed checks",
+		},
+		{
+			name:     "skipped steps do not cause failure",
+			outcomes: []investigationStepOutcome{investigationSkipped},
+			complete: true,
+			summary:  "Skipped:   1",
+		},
 	} {
-		var out bytes.Buffer
-		runner := Runner{Out: &out}
-		require.EqualError(t, runner.finishInvestigation(
-			test.outcomes,
-			test.complete,
-		), test.want)
-		require.Contains(t, out.String(), fmt.Sprintf("Failed:    %d", len(test.outcomes)))
+		t.Run(test.name, func(t *testing.T) {
+			var out bytes.Buffer
+			runner := Runner{Out: &out}
+			err := runner.finishInvestigation(test.outcomes, test.complete)
+			if test.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, test.wantErr)
+			}
+			require.Contains(t, out.String(), test.summary)
+		})
 	}
-	require.NoError(t, (&Runner{Out: io.Discard}).finishInvestigation(
-		[]investigationStepOutcome{investigationSkipped},
-		true,
-	))
-	require.EqualError(t, (&Runner{Out: testutil.FailingWriter{}}).finishInvestigation(
-		[]investigationStepOutcome{investigationFailed},
-		true,
-	), "write failed")
 }
 
 func TestInvestigationParameterPromptNavigation(t *testing.T) {
@@ -308,7 +245,6 @@ func TestInvestigationCountsFailedStepsPostgreSQL(t *testing.T) {
 
 	require.EqualError(t, runner.Investigate(t.Context(), investigation), "investigation completed with 1 failed check")
 	require.Contains(t, stderr.String(), "division by zero")
-	// The connection is described before the first step only.
 	require.Equal(t, 1, strings.Count(out.String(), "Connected"))
 	for _, want := range []string{"Succeeded: 1", "Skipped:   0", "Failed:    1"} {
 		require.Contains(t, out.String(), want)

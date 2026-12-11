@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// sortedKeys returns the keys of a map in sorted order.
 func sortedKeys[V any](values map[string]V) []string {
 	return slices.Sorted(maps.Keys(values))
 }

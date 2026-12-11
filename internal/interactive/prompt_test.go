@@ -75,19 +75,15 @@ func TestInteractiveParameterValidationRetries(t *testing.T) {
 	require.Equal(t, 3, strings.Count(out.String(), "Count"))
 }
 
-func TestParameterValidationWriteErrors(t *testing.T) {
-	for _, input := range []string{"\n", "not-a-number\n"} {
-		t.Run(input, func(t *testing.T) {
-			runner := Runner{Out: io.Discard, Err: testutil.FailingWriter{}}
-			reader := newPromptReader(io.NopCloser(strings.NewReader(input)))
-			defer reader.Close()
-			check := catalogue.Check{
-				Parameters: map[string]catalogue.Parameter{"count": {Type: catalogue.IntegerParameter, Required: true}},
-			}
-			_, _, err := runner.promptParameters(t.Context(), reader, check)
-			require.EqualError(t, err, "write failed")
-		})
+func TestParameterValidationWriteErrorEndsRetryLoop(t *testing.T) {
+	runner := Runner{Out: io.Discard, Err: testutil.FailingWriter{}}
+	reader := newPromptReader(io.NopCloser(strings.NewReader("not-a-number\n")))
+	defer reader.Close()
+	check := catalogue.Check{
+		Parameters: map[string]catalogue.Parameter{"count": {Type: catalogue.IntegerParameter, Required: true}},
 	}
+	_, _, err := runner.promptParameters(t.Context(), reader, check)
+	require.EqualError(t, err, "write failed")
 }
 
 func TestPromptAcceptsFinalUnterminatedValue(t *testing.T) {

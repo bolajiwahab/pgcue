@@ -31,7 +31,6 @@ func TestQueryStreamsPostgreSQLValues(t *testing.T) {
 	require.NoError(t, conn.Ping(t.Context()))
 }
 
-// Tables show an array as PostgreSQL writes it; JSON shows its elements.
 func TestQueryArrays(t *testing.T) {
 	conn := testutil.ConnectPostgres(t)
 	result, err := (Executor{Conn: conn}).Query(t.Context(), "arrays",

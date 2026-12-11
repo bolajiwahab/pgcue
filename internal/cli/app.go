@@ -33,8 +33,6 @@ const (
 	ExitTerminated = 143
 )
 
-// commandHandler receives the command's leading positional arguments and the
-// option arguments that follow them.
 type commandHandler func(app *App, ctx context.Context, positionals, options []string) error
 
 // commandOptions returns the options a command supports, given its arguments so far.
@@ -58,7 +56,6 @@ func commandRegistry() map[string]builtInCommand {
 	return commands
 }
 
-// offlineCommands work without a database connection.
 func offlineCommands() map[string]builtInCommand {
 	return map[string]builtInCommand{
 		"completion": {
@@ -87,9 +84,10 @@ func offlineCommands() map[string]builtInCommand {
 			handler:     (*App).printHelp,
 		},
 		"sql": {
-			usage:       "sql <check>",
-			description: "Show the SQL variants defined for a check.",
-			minArgs:     1, maxArgs: 1,
+			usage: "sql <check>",
+			description: "Show the SQL variants defined for a check; " +
+				"parameters and extension schemas are resolved when it runs.",
+			minArgs: 1, maxArgs: 1,
 			complete: completeCheck,
 			handler:  (*App).printSQL, requiresCatalogue: true,
 		},
@@ -205,7 +203,6 @@ func (app *App) loadCatalogue() error {
 	return nil
 }
 
-// withSession runs fn with a database session that is closed afterwards.
 func (app *App) withSession(dsn string, timeout time.Duration, fn func(*pgcue.Session) error) (err error) {
 	session := &pgcue.Session{DSN: dsn, Timeout: timeout, Warn: app.warn}
 	defer func() { err = errors.Join(err, session.Close()) }()

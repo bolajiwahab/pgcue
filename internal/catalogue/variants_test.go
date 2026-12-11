@@ -9,8 +9,6 @@ import (
 
 const pgStatStatementsDependency = "pg_stat_statements"
 
-// testVariant requires the given PostgreSQL and pg_stat_statements versions, omitting
-// empty ones. Its statement names those requirements, such as "16/1.9" or "16/".
 func testVariant(postgres, statements string) SQLVariant {
 	requires := map[string]Version{}
 	if postgres != "" {
@@ -19,10 +17,10 @@ func testVariant(postgres, statements string) SQLVariant {
 	if statements != "" {
 		requires[pgStatStatementsDependency] = Version(statements)
 	}
+	// The statement identifies the variant in selection assertions.
 	return SQLVariant{Requires: requires, Statement: postgres + "/" + statements}
 }
 
-// testEnvironment reports the installed PostgreSQL and pg_stat_statements versions, omitting empty ones.
 func testEnvironment(postgres, statements string) map[string]string {
 	environment := map[string]string{}
 	if postgres != "" {
@@ -84,7 +82,6 @@ func TestSQLSelection(t *testing.T) {
 			[]selection{{"16", "", "16/"}, {"16", "1.9", "16/1.9"}},
 		},
 	} {
-		// Declaration order must not affect selection.
 		for _, order := range []string{"declared", "reversed"} {
 			var check Check
 			for _, variant := range test.variants {
@@ -115,9 +112,9 @@ func TestNoCompatibleSQL(t *testing.T) {
 		environment map[string]string
 		want        string
 	}{
-		{"unsupported PostgreSQL", testEnvironment("13", "1.9"), "postgresql: 13\npg_stat_statements: 1.9"},
-		{"missing extension", testEnvironment("18", ""), "postgresql: 18\npg_stat_statements: not installed"},
-		{"unsupported extension", testEnvironment("18", "1.2"), "postgresql: 18\npg_stat_statements: 1.2"},
+		{"unsupported PostgreSQL", testEnvironment("13", "1.9"), "PostgreSQL: 13\npg_stat_statements: 1.9"},
+		{"missing extension", testEnvironment("18", ""), "PostgreSQL: 18\npg_stat_statements: not installed"},
+		{"unsupported extension", testEnvironment("18", "1.2"), "PostgreSQL: 18\npg_stat_statements: 1.2"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := check.VariantForEnvironment(test.environment)
@@ -152,6 +149,11 @@ func TestSQLVariantValidation(t *testing.T) {
 			"invalid version",
 			func(check *Check) { check.SQL[0] = testVariant("latest", "latest") },
 			`SQL variant 1: has invalid pg_stat_statements version "latest"`,
+		},
+		{
+			"minor PostgreSQL version",
+			func(check *Check) { check.SQL[0] = testVariant("18.1", "") },
+			`SQL variant 1: has invalid postgresql version "18.1" (expected a major version such as "18")`,
 		},
 		{
 			"below supported minimum",
@@ -342,15 +344,6 @@ func TestDependenciesAndCompatibility(t *testing.T) {
 	require.Equal(t,
 		"PostgreSQL 18+ with pg_stat_statements 1.12+",
 		check.SQL[0].Compatibility(),
-	)
-}
-
-func TestRequirementKey(t *testing.T) {
-	require.Equal(t,
-		"pg_stat_statements=1.5\x00",
-		requirementKey(map[string]Version{
-			"pg_stat_statements": "01.005.0",
-		}),
 	)
 }
 

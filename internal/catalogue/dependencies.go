@@ -3,6 +3,7 @@ package catalogue
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -71,13 +72,7 @@ func MinimumDependencyVersion(dependency string) (Version, bool) {
 
 // CheckServerVersion reports whether pgcue supports a PostgreSQL major version.
 func CheckServerVersion(major int) error {
-	if major < MinimumPostgreSQLVersion {
-		return fmt.Errorf(
-			"PostgreSQL %d is unsupported; pgcue requires PostgreSQL %d or later",
-			major, MinimumPostgreSQLVersion,
-		)
-	}
-	return nil
+	return CheckDependencyVersion(PostgreSQLDependency, strconv.Itoa(major))
 }
 
 // CheckDependencyVersion reports whether pgcue supports an installed dependency version.
@@ -86,7 +81,22 @@ func CheckDependencyVersion(dependency, actual string) error {
 	if VersionAtLeast(dependency, actual, minimum) {
 		return nil
 	}
-	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", dependency, actual, dependency, minimum)
+	name := dependencyDisplayName(dependency)
+	return fmt.Errorf("%s %s is unsupported; pgcue requires %s %s or later", name, actual, name, minimum)
+}
+
+func dependencyDisplayName(dependency string) string {
+	if dependency == PostgreSQLDependency {
+		return "PostgreSQL"
+	}
+	return dependency
+}
+
+// ExtensionDependencies excludes the PostgreSQL server dependency.
+func ExtensionDependencies(dependencies []string) []string {
+	return slices.DeleteFunc(slices.Clone(dependencies), func(dependency string) bool {
+		return dependency == PostgreSQLDependency
+	})
 }
 
 // VersionAtLeast reports whether actual meets minimum.

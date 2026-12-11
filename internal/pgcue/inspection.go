@@ -29,10 +29,7 @@ type Target struct {
 
 func doctorReport(environment databaseEnvironment, catalog *catalogue.Catalogue, target string) DoctorReport {
 	report := DoctorReport{Target: target, Connection: environment.connectionInfo}
-	for _, dependency := range catalog.Dependencies() {
-		if dependency == catalogue.PostgreSQLDependency {
-			continue
-		}
+	for _, dependency := range catalogue.ExtensionDependencies(catalog.Dependencies()) {
 		minimum, _ := catalogue.MinimumDependencyVersion(dependency)
 		report.Extensions = append(report.Extensions, DoctorExtension{
 			Extension: environment.extensions[dependency],
