@@ -208,13 +208,17 @@ func validateCheckColumns(check Check) error {
 	if len(check.Columns) == 0 {
 		return errors.New("at least one column is required")
 	}
-	for _, name := range sortedKeys(check.Columns) {
-		if blank(name) {
-			return errors.New("column name must not be empty")
+	declared := make(map[string]bool, len(check.Columns))
+	for index, column := range check.Columns {
+		switch {
+		case blank(column.Name):
+			return fmt.Errorf("column %d name must not be empty", index+1)
+		case blank(column.Description):
+			return fmt.Errorf("column %q description must not be empty", column.Name)
+		case declared[column.Name]:
+			return fmt.Errorf("column %d repeats %q", index+1, column.Name)
 		}
-		if blank(check.Columns[name]) {
-			return fmt.Errorf("column %q description must not be empty", name)
-		}
+		declared[column.Name] = true
 	}
 	return nil
 }

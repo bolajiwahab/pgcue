@@ -162,8 +162,12 @@ func runCheck(t *testing.T, session *Session, check catalogue.Check) {
 	arguments, err := catalogue.ResolveParameters(check.Parameters, supplied)
 	require.NoError(t, err)
 	require.NoError(t, session.Execute(t.Context(), check, arguments, func(result postgres.Result) error {
-		require.ElementsMatch(t, slices.Collect(maps.Keys(check.Columns)), result.Columns,
-			"returned columns must match the documented columns")
+		documented := make([]string, 0, len(check.Columns))
+		for _, column := range check.Columns {
+			documented = append(documented, column.Name)
+		}
+		require.Equal(t, documented, result.Columns,
+			"returned columns must match the documented order")
 		return result.Rows(func([]any) error { return nil })
 	}))
 }

@@ -116,18 +116,24 @@ The missing extension affects `statements.top`. The connection and transaction c
 $ pgcue investigate connection-exhaustion
 Connection exhaustion
 
-Step 1 of 3: Connections by application and state
+Step 1 of 3: Connections by application and role
 Check: activity.connections
 
-See how current connections are distributed by application, user, and state.
+Find which applications and roles hold the most connections and how many sessions are idle.
 Run this check? [r]un, [d]escribe, [s]kip, [b]ack, [q]uit (r):
 ```
 
 Press Enter to run each step and accept its default parameters. Look at these results in order:
 
-1. `activity.connections` groups sessions by database, user, application, client address, and state. A large group of `idle in transaction` sessions for `checkout-worker` points to connections held by open transactions.
+1. `activity.connections` ranks applications and database roles by client connections. A high `idle_in_transaction` count for `checkout-worker` points to connections held by open transactions.
 2. `activity.idle_transactions` lists individual sessions that are idle inside a transaction. The default threshold is five minutes since the transaction started.
 3. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
+
+If one application holds many connections, check whether they come mostly from one client address.
+
+```console
+$ pgcue run activity.connections_by_client --application-name checkout-worker
+```
 
 ## Inspect idle transactions
 

@@ -45,4 +45,4 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
-- [Table size](../storage/table_size.md) `storage.table_size`
+- [`storage.table_size`](../storage/table_size.md)

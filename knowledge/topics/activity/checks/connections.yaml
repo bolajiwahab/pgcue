@@ -1,25 +1,32 @@
 ---
-name: Connections by application and state
-description: Summarizes current connections by database, user, application, client, and state.
+name: Connections by application and role
+description: Ranks application and database role pairs by client connections and shows counts by session state.
 requires_monitor: true
 result: current
 guidance:
   use_when:
     - Connection usage is unexpectedly high or a connection pool is exhausted.
-    - Identifying which applications account for database sessions.
+    - Identifying which applications are using the most database connections.
   inspect:
     - Applications or users holding many connections.
-    - Large groups of idle or idle-in-transaction sessions.
+    - Large groups of sessions that are idle or idle in a transaction.
   related:
+    - activity.connections_by_client
     - activity.idle_transactions
     - activity.long_transactions
 columns:
-  application_name: Client-supplied application name.
-  client_address: Network address of the client; null represents a local Unix socket.
-  connections: Number of sessions in the group.
-  database_name: Database to which the sessions are connected.
-  state: Current backend state reported by PostgreSQL.
-  user_name: Connected PostgreSQL role.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: connections
+    description: Number of client connections in the group.
+  - name: active
+    description: Number of active client sessions in the group.
+  - name: idle
+    description: Number of idle client sessions in the group.
+  - name: idle_in_transaction
+    description: Number of client sessions idle in a transaction, including aborted transactions.
 parameters:
   limit:
     type: integer
@@ -31,22 +38,19 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      SELECT datname AS database_name
+      SELECT application_name
            , usename AS user_name
-           , application_name
-           , client_addr AS client_address
-           , state
            , pg_catalog.count(*) AS connections
+           , pg_catalog.count(*) FILTER (WHERE state = 'active') AS active
+           , pg_catalog.count(*) FILTER (WHERE state = 'idle') AS idle
+           , pg_catalog.count(*) FILTER (
+                 WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
+             ) AS idle_in_transaction
         FROM pg_catalog.pg_stat_activity
-       GROUP BY datname
+       WHERE backend_type = 'client backend'
+       GROUP BY application_name
               , usename
-              , application_name
-              , client_addr
-              , state
        ORDER BY connections DESC
-              , database_name
-              , user_name
               , application_name
-              , state
-              , client_address
+              , user_name
        LIMIT @limit;

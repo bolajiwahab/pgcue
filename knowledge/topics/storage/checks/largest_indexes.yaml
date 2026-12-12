@@ -12,12 +12,18 @@ guidance:
   related:
     - storage.largest_tables
 columns:
-  index_name: Index represented by the row.
-  index_scans: Index scans initiated since statistics were reset.
-  index_size: Human-readable on-disk index size.
-  index_size_bytes: On-disk index size in bytes.
-  schema_name: Schema containing the index.
-  table_name: Table indexed by the index.
+  - name: schema_name
+    description: Schema containing the index.
+  - name: table_name
+    description: Table indexed by the index.
+  - name: index_name
+    description: Index represented by the row.
+  - name: index_scans
+    description: Index scans initiated since statistics were reset.
+  - name: index_size_bytes
+    description: On-disk index size in bytes.
+  - name: index_size
+    description: Human-readable on-disk index size.
 parameters:
   limit:
     type: integer

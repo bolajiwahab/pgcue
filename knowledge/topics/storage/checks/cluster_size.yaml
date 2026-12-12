@@ -12,8 +12,10 @@ guidance:
     - storage.database_size
     - storage.largest_tables
 columns:
-  cluster_name: Configured PostgreSQL cluster name, or UNSET.
-  total_cluster_size: Human-readable sum of all tablespace sizes.
+  - name: cluster_name
+    description: Configured PostgreSQL cluster name, or UNSET.
+  - name: total_cluster_size
+    description: Human-readable sum of all tablespace sizes.
 sql:
   - requires:
       postgresql: "14"

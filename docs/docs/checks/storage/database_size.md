@@ -42,5 +42,5 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
-- [Cluster size](../storage/cluster_size.md) `storage.cluster_size`
-- [Largest tables](../storage/largest_tables.md) `storage.largest_tables`
+- [`storage.cluster_size`](../storage/cluster_size.md)
+- [`storage.largest_tables`](../storage/largest_tables.md)

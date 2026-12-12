@@ -28,12 +28,12 @@ Point-in-time measurement at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `index_name` | Index represented by the row. |
-| `index_scans` | Index scans initiated since statistics were reset. |
-| `index_size` | Human-readable on-disk index size. |
-| `index_size_bytes` | On-disk index size in bytes. |
 | `schema_name` | Schema containing the index. |
 | `table_name` | Table indexed by the index. |
+| `index_name` | Index represented by the row. |
+| `index_scans` | Index scans initiated since statistics were reset. |
+| `index_size_bytes` | On-disk index size in bytes. |
+| `index_size` | Human-readable on-disk index size. |
 
 ## Parameters
 
@@ -47,4 +47,4 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
-- [Largest tables](../storage/largest_tables.md) `storage.largest_tables`
+- [`storage.largest_tables`](../storage/largest_tables.md)

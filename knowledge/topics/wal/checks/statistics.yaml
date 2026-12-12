@@ -12,16 +12,26 @@ guidance:
   related:
     - wal.archiver
 columns:
-  stats_reset: Time at which WAL statistics were last reset.
-  wal_buffer_full_events: Times WAL data had to be written because WAL buffers were full.
-  wal_bytes: Total bytes of WAL generated.
-  wal_bytes_pretty: Human-readable total WAL generated.
-  wal_full_page_images: Full-page images written to WAL.
-  wal_records: WAL records generated.
-  wal_sync_time_ms: Time spent synchronizing WAL files through PostgreSQL 17; null on PostgreSQL 18.
-  wal_syncs: WAL file synchronization operations through PostgreSQL 17; null on PostgreSQL 18.
-  wal_write_time_ms: Time spent writing WAL files through PostgreSQL 17; null on PostgreSQL 18.
-  wal_writes: WAL file write operations through PostgreSQL 17; null on PostgreSQL 18.
+  - name: wal_records
+    description: WAL records generated.
+  - name: wal_full_page_images
+    description: Full-page images written to WAL.
+  - name: wal_bytes
+    description: Total bytes of WAL generated.
+  - name: wal_bytes_pretty
+    description: Human-readable total WAL generated.
+  - name: wal_buffer_full_events
+    description: Times WAL data had to be written because WAL buffers were full.
+  - name: wal_writes
+    description: WAL file write operations through PostgreSQL 17; null on PostgreSQL 18.
+  - name: wal_syncs
+    description: WAL file synchronization operations through PostgreSQL 17; null on PostgreSQL 18.
+  - name: wal_write_time_ms
+    description: Time spent writing WAL files through PostgreSQL 17; null on PostgreSQL 18.
+  - name: wal_sync_time_ms
+    description: Time spent synchronizing WAL files through PostgreSQL 17; null on PostgreSQL 18.
+  - name: stats_reset
+    description: Time at which WAL statistics were last reset.
 sql:
   - requires:
       postgresql: "18"

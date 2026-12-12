@@ -42,14 +42,22 @@ guidance:
   related:
     - activity.long_transactions
 columns:
-  application_name: Client-supplied application name.
-  database_name: Database to which the session is connected.
-  duration: Time elapsed since the transaction began.
-  pid: PostgreSQL backend process ID.
-  query: Most recently observed statement in the session.
-  state: Current backend state.
-  transaction_started: Time at which the current transaction began.
-  user_name: Connected PostgreSQL role.
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: database_name
+    description: Database to which the session is connected.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: transaction_started
+    description: Time at which the current transaction began.
+  - name: duration
+    description: Time elapsed since the transaction began.
+  - name: state
+    description: Current backend state.
+  - name: query
+    description: Most recently observed statement in the session.
 parameters:
   minimum_duration:
     type: duration
@@ -88,13 +96,15 @@ sql:
 | `requires_monitor` | Results are incomplete without `pg_monitor`, so pgcue warns when it runs the check as a role that lacks it. |
 | `result` | `current` for a state at the moment of the run, `cumulative` for counters since the last statistics reset. |
 | `guidance` | What `describe` shows: when to use the check, what to inspect, and related checks. |
-| `columns` | Every column the SQL returns, with its meaning. |
+| `columns` | Each result column's `name` and `description`, listed in the order the SQL returns them. |
 | `parameters` | Each parameter's `type` (`string`, `integer`, `boolean` or `duration`), `default`, and optionally `minimum`, `nullable` or `required`. The SQL refers to it as `@name`. |
 | `sql` | One or more variants, each with the minimum PostgreSQL or extension version it `requires`. |
 
 ### Version variants
 
-When a catalog view changes between PostgreSQL versions, add SQL variants that return the same columns. pgcue runs the most specific variant the server satisfies. For example, [`wal.statistics`](checks/wal/statistics.md) has variants for PostgreSQL 14+ and 18+. The 18+ variant returns `NULL` for the write and sync fields that were removed from `pg_stat_wal`.
+When a catalog view changes between PostgreSQL versions, add SQL variants that return the same columns in the same order. pgcue runs the most specific variant the server satisfies. For example, [`wal.statistics`](checks/wal/statistics.md) has variants for PostgreSQL 14+ and 18+. The 18+ variant returns `NULL` for the write and sync fields that were removed from `pg_stat_wal`.
+
+Write each variant as a complete SQL statement. `make test-integration` runs the variants selected by the PostgreSQL and extension versions in the test environment.
 
 A variant can also require an extension. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 

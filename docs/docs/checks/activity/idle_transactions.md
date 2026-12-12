@@ -28,14 +28,14 @@ Current state at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `application_name` | Client-supplied application name. |
-| `database_name` | Database to which the session is connected. |
-| `duration` | Time elapsed since the transaction began. |
 | `pid` | PostgreSQL backend process ID. |
-| `query` | Most recently observed statement in the session. |
-| `state` | Current backend state. |
-| `transaction_started` | Time at which the current transaction began. |
 | `user_name` | Connected PostgreSQL role. |
+| `database_name` | Database to which the session is connected. |
+| `application_name` | Client-supplied application name. |
+| `transaction_started` | Time at which the current transaction began. |
+| `duration` | Time elapsed since the transaction began. |
+| `state` | Current backend state. |
+| `query` | Most recently observed statement in the session. |
 
 ## Parameters
 
@@ -54,7 +54,7 @@ Without membership of `pg_monitor`, other sessions' query text and statistics ma
 
 ## Related checks
 
-- [Long-running transactions](../activity/long_transactions.md) `activity.long_transactions`
+- [`activity.long_transactions`](../activity/long_transactions.md)
 
 ## Used by investigations
 

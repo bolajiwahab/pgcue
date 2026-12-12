@@ -10,7 +10,8 @@ Connections, sessions, transactions, and backend activity.
 
 | Check | What it does |
 | --- | --- |
-| [`activity.connections`](activity/connections.md) | Summarizes current connections by database, user, application, client, and state. |
+| [`activity.connections`](activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
+| [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Shows sessions left idle inside a transaction beyond a specified duration. |
 | [`activity.long_transactions`](activity/long_transactions.md) | Shows transactions running longer than a specified duration. |
 

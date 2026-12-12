@@ -28,13 +28,13 @@ Current state at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `datname` | Database to which the session is connected. |
-| `duration` | Time elapsed since the transaction began. |
 | `pid` | PostgreSQL backend process ID. |
-| `query` | Most recently observed statement in the session. |
-| `state` | Current backend state. |
 | `usename` | Connected PostgreSQL role. |
+| `datname` | Database to which the session is connected. |
 | `xact_start` | Time at which the current transaction began. |
+| `duration` | Time elapsed since the transaction began. |
+| `state` | Current backend state. |
+| `query` | Most recently observed statement in the session. |
 
 ## Parameters
 

@@ -12,13 +12,20 @@ guidance:
   related:
     - wal.statistics
 columns:
-  archived_count: WAL files successfully archived since statistics were reset.
-  failed_count: Failed archive attempts since statistics were reset.
-  last_archived_time: Time of the most recent successful archive.
-  last_archived_wal: Name of the most recently archived WAL file.
-  last_failed_time: Time of the most recent failed archive attempt.
-  last_failed_wal: Name of the WAL file involved in the most recent failure.
-  stats_reset: Time at which archiver statistics were last reset.
+  - name: archived_count
+    description: WAL files successfully archived since statistics were reset.
+  - name: last_archived_wal
+    description: Name of the most recently archived WAL file.
+  - name: last_archived_time
+    description: Time of the most recent successful archive.
+  - name: failed_count
+    description: Failed archive attempts since statistics were reset.
+  - name: last_failed_wal
+    description: Name of the WAL file involved in the most recent failure.
+  - name: last_failed_time
+    description: Time of the most recent failed archive attempt.
+  - name: stats_reset
+    description: Time at which archiver statistics were last reset.
 sql:
   - requires:
       postgresql: "14"
