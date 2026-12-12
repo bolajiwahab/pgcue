@@ -36,5 +36,5 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
-- [Database size](../storage/database_size.md) `storage.database_size`
-- [Largest tables](../storage/largest_tables.md) `storage.largest_tables`
+- [`storage.database_size`](../storage/database_size.md)
+- [`storage.largest_tables`](../storage/largest_tables.md)

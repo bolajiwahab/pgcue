@@ -4,7 +4,7 @@ description: Investigate reports that applications cannot obtain database connec
 topics: [activity]
 steps:
   - check: activity.connections
-    reason: See how current connections are distributed by application, user, and state.
+    reason: Find which applications and roles hold the most connections and how many sessions are idle.
   - check: activity.idle_transactions
     reason: Find sessions retaining a connection while idle inside a transaction.
   - check: activity.long_transactions

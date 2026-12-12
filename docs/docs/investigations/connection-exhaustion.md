@@ -13,7 +13,7 @@ $ pgcue run connection-exhaustion
 
 ## Steps
 
-1. [Connections by application and state](../checks/activity/connections.md) `activity.connections`: See how current connections are distributed by application, user, and state.
+1. [Connections by application and role](../checks/activity/connections.md) `activity.connections`: Find which applications and roles hold the most connections and how many sessions are idle.
 2. [Idle transactions](../checks/activity/idle_transactions.md) `activity.idle_transactions`: Find sessions retaining a connection while idle inside a transaction.
 3. [Long-running transactions](../checks/activity/long_transactions.md) `activity.long_transactions`: Find long-lived transactions that may keep connections occupied.
 

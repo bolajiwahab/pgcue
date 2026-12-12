@@ -41,9 +41,16 @@ type Check struct {
 	RequiresMonitor bool                 `yaml:"requires_monitor,omitempty"`
 	Guidance        Guidance             `yaml:"guidance,omitempty"`
 	Result          ResultSemantics      `yaml:"result,omitempty"`
-	Columns         map[string]string    `yaml:"columns,omitempty"`
+	Columns         []Column             `yaml:"columns,omitempty"`
 	Parameters      map[string]Parameter `yaml:"parameters,omitempty"`
 	SQL             []SQLVariant         `yaml:"sql"`
+}
+
+// Column is a result column and what it means. Columns are a sequence so that a check
+// declares them in the order its SQL returns them.
+type Column struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
 }
 
 func (check Check) searchText() string {
@@ -51,8 +58,8 @@ func (check Check) searchText() string {
 	parts = append(parts, check.Guidance.UseWhen...)
 	parts = append(parts, check.Guidance.Inspect...)
 
-	for _, name := range sortedKeys(check.Columns) {
-		parts = append(parts, name, check.Columns[name])
+	for _, column := range check.Columns {
+		parts = append(parts, column.Name, column.Description)
 	}
 
 	for _, name := range sortedKeys(check.Parameters) {

@@ -23,9 +23,9 @@ func testCheck() catalogue.Check {
 			Inspect: []string{"Connection counts."},
 			Related: []string{"activity.waits"},
 		},
-		Columns: map[string]string{
-			"connections":   "Session count.",
-			"database_name": "Database the sessions belong to.",
+		Columns: []catalogue.Column{
+			{Name: "database_name", Description: "Database the sessions belong to."},
+			{Name: "connections", Description: "Session count."},
 		},
 		Parameters: map[string]catalogue.Parameter{
 			"database_name": {
@@ -66,8 +66,8 @@ Inspect:
   - Connection counts.
 
 Result columns:
-  connections: Session count.
   database_name: Database the sessions belong to.
+  connections: Session count.
 
 Related checks:
   - activity.waits

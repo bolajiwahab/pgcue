@@ -92,11 +92,17 @@ func TestCheckValidation(t *testing.T) {
 			check.Columns = nil
 		}, "at least one column is required"},
 		{"empty column name", func(check *Check) {
-			check.Columns = map[string]string{" ": "description"}
-		}, "column name must not be empty"},
+			check.Columns = []Column{{Name: " ", Description: "description"}}
+		}, "column 1 name must not be empty"},
 		{"empty column description", func(check *Check) {
-			check.Columns = map[string]string{"count": " "}
+			check.Columns = []Column{{Name: "count", Description: " "}}
 		}, `column "count" description must not be empty`},
+		{"duplicate column", func(check *Check) {
+			check.Columns = []Column{
+				{Name: "count", Description: "Session count."},
+				{Name: "count", Description: "Repeated."},
+			}
+		}, `column 2 repeats "count"`},
 		{"missing SQL", func(check *Check) {
 			check.SQL = nil
 		}, "sql is required"},

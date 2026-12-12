@@ -28,12 +28,12 @@ Point-in-time measurement at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `indexes_size` | Human-readable combined size of the table's indexes. |
 | `schema_name` | Schema containing the table. |
 | `table_name` | Table represented by the row. |
-| `table_size` | Human-readable size of the table's main fork. |
 | `total_bytes` | Total table, index, and TOAST size in bytes. |
 | `total_size` | Human-readable total table, index, and TOAST size. |
+| `table_size` | Human-readable size of the table's main fork. |
+| `indexes_size` | Human-readable combined size of the table's indexes. |
 
 ## Parameters
 
@@ -48,4 +48,4 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
-- [Largest tables](../storage/largest_tables.md) `storage.largest_tables`
+- [`storage.largest_tables`](../storage/largest_tables.md)

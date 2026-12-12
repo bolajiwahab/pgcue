@@ -30,8 +30,8 @@ func Check(w io.Writer, style output.Style, check catalogue.Check) error {
 	writeBullets(&text, style.Bold("Use when:"), check.Guidance.UseWhen)
 	writeBullets(&text, style.Bold("Inspect:"), check.Guidance.Inspect)
 	fmt.Fprintf(&text, "\n%s\n", style.Bold("Result columns:"))
-	for _, name := range slices.Sorted(maps.Keys(check.Columns)) {
-		fmt.Fprintf(&text, "  %s: %s\n", style.Green(name), check.Columns[name])
+	for _, column := range check.Columns {
+		fmt.Fprintf(&text, "  %s: %s\n", style.Green(column.Name), column.Description)
 	}
 	if len(check.Guidance.Related) > 0 {
 		fmt.Fprintf(&text, "\n%s\n", style.Bold("Related checks:"))

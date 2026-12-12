@@ -129,7 +129,7 @@ func TestInvestigationPostgreSQL(t *testing.T) {
 	args := []string{"investigate", "connection-exhaustion", dsnFlag, testutil.PostgresDSN(t)}
 	require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
 	require.Empty(t, stderr.String())
-	require.Contains(t, out.String(), "database_name")
+	require.Contains(t, out.String(), "idle_in_transaction")
 	require.Contains(t, out.String(), "Investigation complete.")
 	require.Contains(t, out.String(), "Succeeded: 1")
 }

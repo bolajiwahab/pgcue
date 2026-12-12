@@ -23,7 +23,7 @@ result: current
 guidance:
   use_when: [Requests are slow.]
   inspect: [Connection counts.]
-columns: {count: Session count.}
+columns: [{name: count, description: Session count.}]
 sql:
   - requires: {postgresql: '14'}
     statement: SELECT 1 AS count
@@ -50,6 +50,22 @@ func TestLoadEmbeddedCatalogue(t *testing.T) {
 	c, err := LoadCatalogue()
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Checks())
+}
+
+// TestColumnOrder pins the contract the Column sequence exists for: columns keep the
+// order the YAML declares them in, which is the order the SQL must return them in.
+func TestColumnOrder(t *testing.T) {
+	check, err := parseCheck("check.yaml", "activity", "example", []byte(`columns:
+  - name: zeta
+    description: Declared first.
+  - name: alpha
+    description: Declared second.
+`))
+	require.NoError(t, err)
+	require.Equal(t, []Column{
+		{Name: "zeta", Description: "Declared first."},
+		{Name: "alpha", Description: "Declared second."},
+	}, check.Columns)
 }
 
 func TestLoadCatalogueDerivesIDsFromPaths(t *testing.T) {

@@ -47,7 +47,7 @@ $ {{command .}}
 
 | Column | Meaning |
 | --- | --- |
-{{range $name, $description := .Columns}}| `{{$name}}` | {{cell $description}} |
+{{range .Columns}}| `{{.Name}}` | {{cell .Description}} |
 {{end}}{{with .Parameters}}
 ## Parameters
 
@@ -65,7 +65,7 @@ Without membership of `pg_monitor`, other sessions' query text and statistics ma
 {{end}}{{with .Guidance.Related}}
 ## Related checks
 
-{{range .}}- [{{checkName .}}](../{{checkPath .}}) `{{.}}`
+{{range .}}- [`{{.}}`](../{{checkPath .}})
 {{end}}{{end}}{{with usedBy .ID}}
 ## Used by investigations
 

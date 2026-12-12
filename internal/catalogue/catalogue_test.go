@@ -27,7 +27,7 @@ func testCheck() Check {
 			UseWhen: []string{"Requests are slow."},
 			Inspect: []string{"Connection counts."},
 		},
-		Columns: map[string]string{"count": "Session count."},
+		Columns: []Column{{Name: "count", Description: "Session count."}},
 		SQL: []SQLVariant{{
 			Requires: map[string]Version{
 				PostgreSQLDependency: "14",
@@ -79,9 +79,7 @@ func testCatalogue(t *testing.T) *Catalogue {
 			UseWhen: []string{"Requests are slow."},
 			Inspect: []string{"Result values."},
 		},
-		Columns: map[string]string{
-			"count": "Result count.",
-		},
+		Columns: []Column{{Name: "count", Description: "Result count."}},
 		Parameters: map[string]Parameter{
 			"minimum_count": {
 				Type:        IntegerParameter,
@@ -106,9 +104,7 @@ func testCatalogue(t *testing.T) *Catalogue {
 			UseWhen: []string{"Extension metrics are needed."},
 			Inspect: []string{"Extension values."},
 		},
-		Columns: map[string]string{
-			"value": "Reported value.",
-		},
+		Columns: []Column{{Name: "value", Description: "Reported value."}},
 		SQL: []SQLVariant{{
 			Requires: map[string]Version{
 				"pg_buffercache": "1.3",

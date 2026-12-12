@@ -12,8 +12,10 @@ guidance:
     - storage.cluster_size
     - storage.largest_tables
 columns:
-  database_name: Database represented by the row.
-  size: Human-readable on-disk database size.
+  - name: database_name
+    description: Database represented by the row.
+  - name: size
+    description: Human-readable on-disk database size.
 parameters:
   database:
     type: string

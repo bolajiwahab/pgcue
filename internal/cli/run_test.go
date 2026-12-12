@@ -29,7 +29,7 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 			ID: "demo." + name, TopicID: "demo", Name: name, Description: "Test check.",
 			Result:   catalogue.CurrentResult,
 			Guidance: catalogue.Guidance{UseWhen: []string{"Testing."}, Inspect: []string{"The value."}},
-			Columns:  map[string]string{"value": "Test value."},
+			Columns:  []catalogue.Column{{Name: "value", Description: "Test value."}},
 			SQL:      []catalogue.SQLVariant{{Requires: requires, Statement: statement}},
 		}
 	}
@@ -74,19 +74,22 @@ func TestRunConnectionsPostgreSQL(t *testing.T) {
 	require.Empty(t, stderr.String())
 	var document struct {
 		Rows []struct {
-			Database    string `json:"database_name"`
 			Application string `json:"application_name"`
 			Connections int64  `json:"connections"`
+			Active      int64  `json:"active"`
 		} `json:"rows"`
 	}
 	require.NoError(t, json.Unmarshal(out.Bytes(), &document))
+	var foundClient bool
 	for _, row := range document.Rows {
-		if row.Database == "pgcue_extensions" && row.Application == programName {
-			require.GreaterOrEqual(t, row.Connections, int64(1))
-			return
+		require.Positive(t, row.Connections)
+		if row.Application == programName {
+			require.Positive(t, row.Active)
+			require.GreaterOrEqual(t, row.Connections, row.Active)
+			foundClient = true
 		}
 	}
-	t.Fatal("results must include the CLI connection")
+	require.True(t, foundClient, "results must include the CLI connection")
 }
 
 func TestRunEmptyResultPostgreSQL(t *testing.T) {
@@ -126,29 +129,31 @@ func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
 	}
 }
 
-type renderCounter struct {
-	renders int
-	cancel  context.CancelFunc
+type watchOutput struct {
+	documents int
+	cancel    context.CancelFunc
 }
 
-func (w *renderCounter) Write(p []byte) (int, error) {
-	if w.renders += bytes.Count(p, []byte("database_name")); w.renders >= 2 {
+func (w *watchOutput) Write(p []byte) (int, error) {
+	w.documents += bytes.Count(p, []byte("\n"))
+	if w.documents >= 2 {
 		w.cancel()
 	}
 	return len(p), nil
 }
 
 func TestRunWatchRepeatsUntilInterrupted(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	app, _, stderr := testApp(t, "")
-	out := &renderCounter{cancel: cancel}
+	out := &watchOutput{cancel: cancel}
 	args := []string{
-		"run", "activity.connections", dsnFlag, testutil.PostgresDSN(t), watchFlag, "10ms",
+		"run", "activity.connections", dsnFlag, testutil.PostgresDSN(t),
+		watchFlag, "10ms", outputFlag, "json",
 	}
 	require.Equal(t, ExitInterrupted, Run(ctx, args, app.In, out, app.Err), stderr.String())
 	require.Empty(t, stderr.String())
-	require.GreaterOrEqual(t, out.renders, 2, "watch must render repeatedly until interrupted")
+	require.Equal(t, 2, out.documents)
 }
 
 func TestRunWatchStopsAfterCountPostgreSQL(t *testing.T) {

@@ -12,13 +12,20 @@ guidance:
     - Sessions that are idle in transaction or may be retaining locks.
   related:
 columns:
-  datname: Database to which the session is connected.
-  duration: Time elapsed since the transaction began.
-  pid: PostgreSQL backend process ID.
-  query: Most recently observed statement in the session.
-  state: Current backend state.
-  usename: Connected PostgreSQL role.
-  xact_start: Time at which the current transaction began.
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: usename
+    description: Connected PostgreSQL role.
+  - name: datname
+    description: Database to which the session is connected.
+  - name: xact_start
+    description: Time at which the current transaction began.
+  - name: duration
+    description: Time elapsed since the transaction began.
+  - name: state
+    description: Current backend state.
+  - name: query
+    description: Most recently observed statement in the session.
 parameters:
   minimum_duration:
     type: duration

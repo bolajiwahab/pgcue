@@ -29,11 +29,11 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | Column | Meaning |
 | --- | --- |
 | `archived_count` | WAL files successfully archived since statistics were reset. |
-| `failed_count` | Failed archive attempts since statistics were reset. |
-| `last_archived_time` | Time of the most recent successful archive. |
 | `last_archived_wal` | Name of the most recently archived WAL file. |
-| `last_failed_time` | Time of the most recent failed archive attempt. |
+| `last_archived_time` | Time of the most recent successful archive. |
+| `failed_count` | Failed archive attempts since statistics were reset. |
 | `last_failed_wal` | Name of the WAL file involved in the most recent failure. |
+| `last_failed_time` | Time of the most recent failed archive attempt. |
 | `stats_reset` | Time at which archiver statistics were last reset. |
 
 ## Compatibility
@@ -42,4 +42,4 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 
 ## Related checks
 
-- [WAL statistics](../wal/statistics.md) `wal.statistics`
+- [`wal.statistics`](../wal/statistics.md)

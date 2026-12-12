@@ -12,10 +12,14 @@ guidance:
   related:
     - storage.table_size
 columns:
-  schema_name: Schema containing the table.
-  table_name: Table represented by the row.
-  total_bytes: Total table, index, and TOAST size in bytes.
-  total_size: Human-readable total table, index, and TOAST size.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table represented by the row.
+  - name: total_bytes
+    description: Total table, index, and TOAST size in bytes.
+  - name: total_size
+    description: Human-readable total table, index, and TOAST size.
 parameters:
   limit:
     type: integer
