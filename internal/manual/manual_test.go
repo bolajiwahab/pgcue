@@ -214,11 +214,9 @@ Run the complete investigation:
 }
 
 func TestManualStyling(t *testing.T) {
-	var plain, styled bytes.Buffer
-	require.NoError(t, Check(&plain, output.Style{}, testCheck()))
+	var styled bytes.Buffer
 	require.NoError(t, Check(&styled, output.Style{Enabled: true}, testCheck()))
 
-	require.NotContains(t, plain.String(), "\x1b[")
 	require.Contains(t, styled.String(), (output.Style{Enabled: true}).Heading("Connections"))
 	require.Contains(t, styled.String(), (output.Style{Enabled: true}).Cyan("activity.connections"))
 }

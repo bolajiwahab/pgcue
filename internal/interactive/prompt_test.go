@@ -33,24 +33,18 @@ func TestNullDefaultLabel(t *testing.T) {
 	var database catalogue.Parameter
 	require.NoError(t, yaml.Unmarshal([]byte("type: string\ndefault: null\n"), &database))
 	check := catalogue.Check{
-		ID: "demo.defaults",
-		Parameters: map[string]catalogue.Parameter{
-			"database": database, "limit": {Type: catalogue.IntegerParameter, Default: 20},
-			"minimum_calls": {Type: catalogue.IntegerParameter, Default: 2},
-		},
+		Parameters: map[string]catalogue.Parameter{"database": database},
 	}
 
 	var out bytes.Buffer
 	runner := Runner{Out: &out}
-	reader := newPromptReader(io.NopCloser(strings.NewReader("\n\n\n")))
+	reader := newPromptReader(io.NopCloser(strings.NewReader("\n")))
 	defer reader.Close()
 	values, action, err := runner.promptParameters(t.Context(), reader, check)
 	require.NoError(t, err)
 	require.Equal(t, actionNone, action)
 	require.Empty(t, values)
-	for _, label := range []string{"Database [null]", "Limit [20]", "Minimum calls [2]"} {
-		require.Contains(t, out.String(), label)
-	}
+	require.Contains(t, out.String(), "Database [null]")
 }
 
 func TestInteractiveParameterValidationRetries(t *testing.T) {

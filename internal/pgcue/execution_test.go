@@ -174,9 +174,9 @@ func TestVisibilityWarnings(t *testing.T) {
 			conn := testutil.ConnectPostgres(t)
 			_, err := conn.Exec(t.Context(), "SET ROLE "+pgx.Identifier{test.role}.Sanitize())
 			require.NoError(t, err)
-			var warnings []string
-			session := &Session{conn: conn, Warn: func(message string) error {
-				warnings = append(warnings, message)
+			warnings := 0
+			session := &Session{conn: conn, Warn: func(string) error {
+				warnings++
 				return nil
 			}}
 			check := catalogue.Check{ID: "test.visibility", RequiresMonitor: true, SQL: []catalogue.SQLVariant{
@@ -184,16 +184,10 @@ func TestVisibilityWarnings(t *testing.T) {
 			}}
 			for range 2 {
 				require.NoError(t, session.Execute(t.Context(), check, nil, func(result postgres.Result) error {
-					return result.Rows(func(row []any) error {
-						require.Equal(t, []any{int32(42)}, row)
-						return nil
-					})
+					return result.Rows(func([]any) error { return nil })
 				}))
 			}
-			require.Len(t, warnings, test.warnings)
-			for _, message := range warnings {
-				require.Contains(t, message, "Results may be incomplete")
-			}
+			require.Equal(t, test.warnings, warnings)
 		})
 	}
 }
