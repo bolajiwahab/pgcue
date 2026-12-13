@@ -4,7 +4,7 @@
 
 **What it does**
 
-Selects user tables by estimated heap pages, then reports their total relation sizes.
+Ranks tables, individual partitions, and materialized views by total on-disk size in the connected database.
 
 ```console
 $ pgcue run storage.largest_tables
@@ -12,13 +12,11 @@ $ pgcue run storage.largest_tables
 
 **Use when**
 
-- A database is consuming more storage than expected.
-- Identifying where table and index storage is concentrated.
+- You want to find which tables account for most of a database's storage.
 
 **Inspect**
 
-- Tables with unusually large total or index sizes.
-- Large tables that also accumulate dead tuples.
+- The largest entries. Use storage.table_size to see the split between table and index storage.
 
 **Result**
 

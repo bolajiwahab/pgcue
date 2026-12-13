@@ -1,14 +1,12 @@
 ---
 name: Largest indexes
-description: Selects user indexes by estimated pages, then reports their on-disk sizes.
+description: Ranks user indexes in the connected database by on-disk size.
 result: snapshot
 guidance:
   use_when:
-    - Index storage is growing or dominates a database's footprint.
-    - Prioritizing large indexes for usage and duplication review.
+    - You want to see which indexes account for most of a database's index storage.
   inspect:
-    - Large indexes with low scan counts over a representative statistics period.
-    - Large indexes that overlap entries reported by duplicate-index checks.
+    - Large indexes with few scans over a representative period.
   related:
     - storage.largest_tables
 columns:
@@ -35,19 +33,22 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      WITH candidates AS MATERIALIZED (
-          SELECT s.schemaname AS schema_name, s.relname AS table_name,
-                 s.indexrelname AS index_name, s.idx_scan AS index_scans, s.indexrelid
-          FROM pg_catalog.pg_stat_user_indexes AS s
-          JOIN pg_catalog.pg_class AS c ON c.oid = s.indexrelid
-          ORDER BY c.relpages DESC, s.schemaname, s.indexrelname
-          LIMIT @limit
-      ), sizes AS MATERIALIZED (
-          SELECT schema_name, table_name, index_name, index_scans,
-                 pg_catalog.pg_relation_size(indexrelid) AS index_size_bytes
-          FROM candidates
+      WITH sizes AS MATERIALIZED (
+          SELECT schemaname AS schema_name
+               , relname AS table_name
+               , indexrelname AS index_name
+               , idx_scan AS index_scans
+               , pg_catalog.pg_relation_size(indexrelid) AS index_size_bytes
+            FROM pg_catalog.pg_stat_user_indexes
       )
-      SELECT schema_name, table_name, index_name, index_scans, index_size_bytes,
-             pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
-      FROM sizes
-      ORDER BY index_size_bytes DESC, schema_name, index_name;
+      SELECT schema_name
+           , table_name
+           , index_name
+           , index_scans
+           , index_size_bytes
+           , pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
+        FROM sizes
+       ORDER BY index_size_bytes DESC NULLS LAST
+              , schema_name
+              , index_name
+       LIMIT @limit;

@@ -4,7 +4,7 @@
 
 **What it does**
 
-Shows the on-disk size of the postgres cluster.
+Shows the combined on-disk size of the PostgreSQL cluster's tablespaces.
 
 ```console
 $ pgcue run storage.cluster_size
@@ -12,12 +12,11 @@ $ pgcue run storage.cluster_size
 
 **Use when**
 
-- PostgreSQL storage usage is growing.
-- Establishing the total database footprint before investigating further.
+- You want to track how much storage the cluster uses for databases.
 
 **Inspect**
 
-- The current cluster size and its change between snapshots.
+- Changes in the total tablespace size between snapshots.
 
 **Result**
 
@@ -28,7 +27,7 @@ Point-in-time measurement at execution time.
 | Column | Meaning |
 | --- | --- |
 | `cluster_name` | Configured PostgreSQL cluster name, or UNSET. |
-| `total_cluster_size` | Human-readable sum of all tablespace sizes. |
+| `total_cluster_size` | Combined size of all tablespaces. WAL files and server logs are outside this total. |
 
 ## Compatibility
 
@@ -37,4 +36,3 @@ Point-in-time measurement at execution time.
 ## Related checks
 
 - [`storage.database_size`](../storage/database_size.md)
-- [`storage.largest_tables`](../storage/largest_tables.md)

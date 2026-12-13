@@ -126,7 +126,7 @@ Run this check? [r]un, [d]escribe, [s]kip, [b]ack, [q]uit (r):
 Press Enter to run each step and accept its default parameters. Look at these results in order:
 
 1. `activity.connections` ranks applications and database roles by client connections. A high `idle_in_transaction` count for `checkout-worker` points to connections held by open transactions.
-2. `activity.idle_transactions` lists individual sessions that are idle inside a transaction. The default threshold is five minutes since the transaction started.
+2. `activity.idle_transactions` lists sessions that have been idle inside a transaction for at least five minutes by default.
 3. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
 
 If one application holds many connections, check whether they come mostly from one client address.

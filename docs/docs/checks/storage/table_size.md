@@ -4,7 +4,7 @@
 
 **What it does**
 
-Shows the table, index, and total size of a PostgreSQL table.
+Breaks down storage for a named table or partition into table and index sizes.
 
 ```console
 $ pgcue run storage.table_size --schema <schema> --table <table>
@@ -12,13 +12,12 @@ $ pgcue run storage.table_size --schema <schema> --table <table>
 
 **Use when**
 
-- Investigating the storage footprint of a known table.
-- Comparing table data size with its index size.
+- You want to see whether a table's data or indexes use more storage.
 
 **Inspect**
 
-- Index storage that is unexpectedly large relative to table data.
-- Size changes between observations.
+- The share of total size used by indexes.
+- For a partitioned table, use the individual partitions to see where storage is used.
 
 **Result**
 
@@ -32,7 +31,7 @@ Point-in-time measurement at execution time.
 | `table_name` | Table represented by the row. |
 | `total_bytes` | Total table, index, and TOAST size in bytes. |
 | `total_size` | Human-readable total table, index, and TOAST size. |
-| `table_size` | Human-readable size of the table's main fork. |
+| `table_size` | Human-readable table size, including TOAST data and auxiliary storage. |
 | `indexes_size` | Human-readable combined size of the table's indexes. |
 
 ## Parameters
@@ -49,3 +48,4 @@ Point-in-time measurement at execution time.
 ## Related checks
 
 - [`storage.largest_tables`](../storage/largest_tables.md)
+- [`storage.largest_indexes`](../storage/largest_indexes.md)

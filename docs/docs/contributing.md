@@ -29,7 +29,7 @@ A check is one YAML file, and its path sets its ID. Use the bundled `activity.id
 ```yaml
 ---
 name: Idle transactions
-description: Shows sessions left idle inside a transaction beyond a specified duration.
+description: Ranks sessions by how long they have been idle in a transaction.
 requires_monitor: true
 result: current
 guidance:
@@ -37,8 +37,7 @@ guidance:
     - Vacuum cannot remove old row versions or tables are accumulating dead tuples.
     - Applications may be leaving transactions open between requests.
   inspect:
-    - Old transaction start times and long idle durations.
-    - Repeated application names, users, or query patterns.
+    - Applications or users with sessions that have been idle the longest.
   related:
     - activity.long_transactions
 columns:
@@ -50,19 +49,19 @@ columns:
     description: Database to which the session is connected.
   - name: application_name
     description: Client-supplied application name.
-  - name: transaction_started
-    description: Time at which the current transaction began.
-  - name: duration
-    description: Time elapsed since the transaction began.
+  - name: idle_since
+    description: Time at which the session entered its current idle state.
+  - name: idle_duration
+    description: Time elapsed in the current idle state.
   - name: state
-    description: Current backend state.
+    description: Whether the session is idle in a transaction or an aborted transaction.
   - name: query
     description: Most recently observed statement in the session.
 parameters:
   minimum_duration:
     type: duration
     default: 5m
-    description: Minimum time a transaction must have remained open.
+    description: Minimum time the session must have spent in its current idle state.
   limit:
     type: integer
     minimum: 1
@@ -77,16 +76,14 @@ sql:
            , usename AS user_name
            , datname AS database_name
            , application_name
-           , xact_start AS transaction_started
-           , pg_catalog.now() - xact_start AS duration
+           , state_change AS idle_since
+           , pg_catalog.now() - state_change AS idle_duration
            , state
            , query
         FROM pg_catalog.pg_stat_activity
        WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
-         AND xact_start IS NOT NULL
-         AND pid <> pg_catalog.pg_backend_pid()
-         AND pg_catalog.now() - xact_start >= @minimum_duration::interval
-       ORDER BY xact_start
+         AND pg_catalog.now() - state_change >= @minimum_duration::interval
+       ORDER BY idle_since
               , pid
        LIMIT @limit;
 ```
@@ -102,17 +99,15 @@ sql:
 
 ### Version variants
 
-When a catalog view changes between PostgreSQL versions, add SQL variants that return the same columns in the same order. pgcue runs the most specific variant the server satisfies. For example, [`wal.statistics`](checks/wal/statistics.md) has variants for PostgreSQL 14+ and 18+. The 18+ variant returns `NULL` for the write and sync fields that were removed from `pg_stat_wal`.
+When a catalog view changes between PostgreSQL or extension versions, add SQL variants that return the same columns in the same order. pgcue runs the most specific variant the server satisfies. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 
 Write each variant as a complete SQL statement. `make test-integration` runs the variants selected by the PostgreSQL and extension versions in the test environment.
-
-A variant can also require an extension. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 
 ### Validate
 
 ```sh
 make test-unit                              # loads and validates every check
-PG_MAJOR_VERSION=18 make test-integration   # runs every variant on that version
+PG_MAJOR_VERSION=18 make test-integration   # runs checks against PostgreSQL 18
 go run ./cmd/pgcue describe activity.idle_transactions
 make docs                                   # regenerates the check and investigation pages
 ```

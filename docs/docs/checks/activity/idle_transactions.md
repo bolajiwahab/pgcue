@@ -4,7 +4,7 @@
 
 **What it does**
 
-Shows sessions left idle inside a transaction beyond a specified duration.
+Ranks sessions by how long they have been idle in a transaction.
 
 ```console
 $ pgcue run activity.idle_transactions
@@ -17,8 +17,7 @@ $ pgcue run activity.idle_transactions
 
 **Inspect**
 
-- Old transaction start times and long idle durations.
-- Repeated application names, users, or query patterns.
+- Applications or users with sessions that have been idle the longest.
 
 **Result**
 
@@ -32,9 +31,9 @@ Current state at execution time.
 | `user_name` | Connected PostgreSQL role. |
 | `database_name` | Database to which the session is connected. |
 | `application_name` | Client-supplied application name. |
-| `transaction_started` | Time at which the current transaction began. |
-| `duration` | Time elapsed since the transaction began. |
-| `state` | Current backend state. |
+| `idle_since` | Time at which the session entered its current idle state. |
+| `idle_duration` | Time elapsed in the current idle state. |
+| `state` | Whether the session is idle in a transaction or an aborted transaction. |
 | `query` | Most recently observed statement in the session. |
 
 ## Parameters
@@ -42,7 +41,7 @@ Current state at execution time.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
-| `--minimum-duration` | duration | `5m` | Minimum time a transaction must have remained open. |
+| `--minimum-duration` | duration | `5m` | Minimum time the session must have spent in its current idle state. |
 
 ## Privileges
 

@@ -12,8 +12,8 @@ Connections, sessions, transactions, and backend activity.
 | --- | --- |
 | [`activity.connections`](activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
 | [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
-| [`activity.idle_transactions`](activity/idle_transactions.md) | Shows sessions left idle inside a transaction beyond a specified duration. |
-| [`activity.long_transactions`](activity/long_transactions.md) | Shows transactions running longer than a specified duration. |
+| [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
+| [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
 
 ## Statements { #statements }
 
@@ -21,7 +21,7 @@ Statement workload and query performance.
 
 | Check | What it does |
 | --- | --- |
-| [`statements.top`](statements/top.md) | Shows statements with the highest mean execution time. |
+| [`statements.top`](statements/top.md) | Ranks statements by average execution time in the selected database. |
 
 ## Storage { #storage }
 
@@ -29,11 +29,11 @@ Cluster, database, table, and index sizes.
 
 | Check | What it does |
 | --- | --- |
-| [`storage.cluster_size`](storage/cluster_size.md) | Shows the on-disk size of the postgres cluster. |
-| [`storage.database_size`](storage/database_size.md) | Shows the on-disk size of databases in the PostgreSQL cluster. |
-| [`storage.largest_indexes`](storage/largest_indexes.md) | Selects user indexes by estimated pages, then reports their on-disk sizes. |
-| [`storage.largest_tables`](storage/largest_tables.md) | Selects user tables by estimated heap pages, then reports their total relation sizes. |
-| [`storage.table_size`](storage/table_size.md) | Shows the table, index, and total size of a PostgreSQL table. |
+| [`storage.cluster_size`](storage/cluster_size.md) | Shows the combined on-disk size of the PostgreSQL cluster's tablespaces. |
+| [`storage.database_size`](storage/database_size.md) | Ranks databases by on-disk size or shows the size of one database. |
+| [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes in the connected database by on-disk size. |
+| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables, individual partitions, and materialized views by total on-disk size in the connected database. |
+| [`storage.table_size`](storage/table_size.md) | Breaks down storage for a named table or partition into table and index sizes. |
 
 ## WAL { #wal }
 
@@ -41,5 +41,5 @@ Write-ahead log generation, archiving, and checkpoints.
 
 | Check | What it does |
 | --- | --- |
-| [`wal.archiver`](wal/archiver.md) | Shows successful and failed write-ahead log archive operations. |
-| [`wal.statistics`](wal/statistics.md) | Shows cumulative write-ahead log generation and write statistics. |
+| [`wal.archiver`](wal/archiver.md) | Shows whether WAL archiving is enabled and when it last succeeded or failed. |
+| [`wal.statistics`](wal/statistics.md) | Shows how much write-ahead log the server has generated since the last statistics reset. |

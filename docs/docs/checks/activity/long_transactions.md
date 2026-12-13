@@ -4,7 +4,7 @@
 
 **What it does**
 
-Shows transactions running longer than a specified duration.
+Ranks open transactions by how long they have been open.
 
 ```console
 $ pgcue run activity.long_transactions
@@ -17,8 +17,8 @@ $ pgcue run activity.long_transactions
 
 **Inspect**
 
-- Transactions with unusually old xact_start values.
-- Sessions that are idle in transaction or may be retaining locks.
+- Applications or users with the oldest open transactions.
+- Whether the session is active or idle in the transaction.
 
 **Result**
 
@@ -29,11 +29,12 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | PostgreSQL backend process ID. |
-| `usename` | Connected PostgreSQL role. |
-| `datname` | Database to which the session is connected. |
-| `xact_start` | Time at which the current transaction began. |
-| `duration` | Time elapsed since the transaction began. |
-| `state` | Current backend state. |
+| `user_name` | Connected PostgreSQL role. |
+| `database_name` | Database to which the session is connected. |
+| `application_name` | Client-supplied application name. |
+| `transaction_started` | Time at which the current transaction began. |
+| `transaction_age` | Time elapsed since the transaction began. |
+| `state` | Current session state. |
 | `query` | Most recently observed statement in the session. |
 
 ## Parameters
@@ -41,7 +42,7 @@ Current state at execution time.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
-| `--minimum-duration` | duration | `5m` | Minimum transaction duration. |
+| `--minimum-duration` | duration | `5m` | Minimum time the transaction must have been open. |
 
 ## Privileges
 
@@ -50,6 +51,10 @@ Without membership of `pg_monitor`, other sessions' query text and statistics ma
 ## Compatibility
 
 - PostgreSQL 14+
+
+## Related checks
+
+- [`activity.idle_transactions`](../activity/idle_transactions.md)
 
 ## Used by investigations
 

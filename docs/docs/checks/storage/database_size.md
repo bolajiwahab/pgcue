@@ -4,7 +4,7 @@
 
 **What it does**
 
-Shows the on-disk size of databases in the PostgreSQL cluster.
+Ranks databases by on-disk size or shows the size of one database.
 
 ```console
 $ pgcue run storage.database_size
@@ -12,8 +12,7 @@ $ pgcue run storage.database_size
 
 **Use when**
 
-- PostgreSQL storage usage is growing.
-- Identifying which database accounts for cluster disk usage.
+- You want to identify which databases use the most storage.
 
 **Inspect**
 
@@ -34,7 +33,7 @@ Point-in-time measurement at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--database` | string | `null` | Database name to filter by; null returns all databases. |
+| `--database` | string | `null` | Database to measure. Omit to show all databases. |
 
 ## Compatibility
 

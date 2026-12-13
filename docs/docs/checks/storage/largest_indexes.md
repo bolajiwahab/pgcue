@@ -4,7 +4,7 @@
 
 **What it does**
 
-Selects user indexes by estimated pages, then reports their on-disk sizes.
+Ranks user indexes in the connected database by on-disk size.
 
 ```console
 $ pgcue run storage.largest_indexes
@@ -12,13 +12,11 @@ $ pgcue run storage.largest_indexes
 
 **Use when**
 
-- Index storage is growing or dominates a database's footprint.
-- Prioritizing large indexes for usage and duplication review.
+- You want to see which indexes account for most of a database's index storage.
 
 **Inspect**
 
-- Large indexes with low scan counts over a representative statistics period.
-- Large indexes that overlap entries reported by duplicate-index checks.
+- Large indexes with few scans over a representative period.
 
 **Result**
 

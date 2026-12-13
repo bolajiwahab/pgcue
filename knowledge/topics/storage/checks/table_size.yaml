@@ -1,16 +1,16 @@
 ---
 name: Table size
-description: Shows the table, index, and total size of a PostgreSQL table.
+description: Breaks down storage for a named table or partition into table and index sizes.
 result: snapshot
 guidance:
   use_when:
-    - Investigating the storage footprint of a known table.
-    - Comparing table data size with its index size.
+    - You want to see whether a table's data or indexes use more storage.
   inspect:
-    - Index storage that is unexpectedly large relative to table data.
-    - Size changes between observations.
+    - The share of total size used by indexes.
+    - For a partitioned table, use the individual partitions to see where storage is used.
   related:
     - storage.largest_tables
+    - storage.largest_indexes
 columns:
   - name: schema_name
     description: Schema containing the table.
@@ -21,7 +21,7 @@ columns:
   - name: total_size
     description: Human-readable total table, index, and TOAST size.
   - name: table_size
-    description: Human-readable size of the table's main fork.
+    description: Human-readable table size, including TOAST data and auxiliary storage.
   - name: indexes_size
     description: Human-readable combined size of the table's indexes.
 parameters:
@@ -38,15 +38,16 @@ sql:
       postgresql: "14"
     statement: |
       WITH sizes AS MATERIALIZED (
-          SELECT pg_catalog.pg_total_relation_size(relation) AS total_bytes,
-                 pg_catalog.pg_relation_size(relation) AS table_bytes,
-                 pg_catalog.pg_indexes_size(relation) AS index_bytes
-          FROM (
-              SELECT pg_catalog.format('%I.%I', @schema::text, @table::text)::pg_catalog.regclass AS relation
-          ) AS target
+          SELECT pg_catalog.pg_table_size(relation) AS table_bytes
+               , pg_catalog.pg_indexes_size(relation) AS index_bytes
+            FROM (
+                SELECT pg_catalog.format('%I.%I', @schema::text, @table::text)::pg_catalog.regclass AS relation
+            ) AS target
       )
-      SELECT @schema::text AS schema_name, @table::text AS table_name,
-             total_bytes, pg_catalog.pg_size_pretty(total_bytes) AS total_size,
-             pg_catalog.pg_size_pretty(table_bytes) AS table_size,
-             pg_catalog.pg_size_pretty(index_bytes) AS indexes_size
-      FROM sizes;
+      SELECT @schema::text AS schema_name
+           , @table::text AS table_name
+           , table_bytes + index_bytes AS total_bytes
+           , pg_catalog.pg_size_pretty(table_bytes + index_bytes) AS total_size
+           , pg_catalog.pg_size_pretty(table_bytes) AS table_size
+           , pg_catalog.pg_size_pretty(index_bytes) AS indexes_size
+        FROM sizes;
