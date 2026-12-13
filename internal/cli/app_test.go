@@ -125,7 +125,7 @@ func TestInteractiveRoot(t *testing.T) {
 }
 
 func TestInvestigationPostgreSQL(t *testing.T) {
-	app, out, stderr := testApp(t, "r\n\ns\ns\ns\n")
+	app, out, stderr := testApp(t, "r\ns\ns\ns\n")
 	args := []string{"investigate", "connection-exhaustion", dsnFlag, testutil.PostgresDSN(t)}
 	require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
 	require.Empty(t, stderr.String())

@@ -14,10 +14,12 @@ $ pgcue run storage.table_size --schema <schema> --table <table>
 
 - You want to see whether a table's data or indexes use more storage.
 
+
 **Inspect**
 
 - The share of total size used by indexes.
 - For a partitioned table, use the individual partitions to see where storage is used.
+
 
 **Result**
 
@@ -34,6 +36,7 @@ Point-in-time measurement at execution time.
 | `table_size` | Human-readable table size, including TOAST data and auxiliary storage. |
 | `indexes_size` | Human-readable combined size of the table's indexes. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
@@ -41,9 +44,11 @@ Point-in-time measurement at execution time.
 | `--schema` | string, required | None | Schema containing the table. |
 | `--table` | string, required | None | Table name. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

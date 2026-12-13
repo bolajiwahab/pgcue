@@ -11,6 +11,7 @@ guidance:
     - Applications or users holding many connections.
     - Large groups of sessions that are idle or idle in a transaction.
   related:
+    - activity.connection_capacity
     - activity.connections_by_client
     - activity.idle_transactions
     - activity.long_transactions

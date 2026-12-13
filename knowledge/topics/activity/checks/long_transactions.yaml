@@ -15,12 +15,12 @@ guidance:
 columns:
   - name: pid
     description: PostgreSQL backend process ID.
-  - name: user_name
-    description: Connected PostgreSQL role.
   - name: database_name
     description: Database to which the session is connected.
   - name: application_name
     description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
   - name: transaction_started
     description: Time at which the current transaction began.
   - name: transaction_age
@@ -29,6 +29,8 @@ columns:
     description: Current session state.
   - name: query
     description: Most recently observed statement in the session.
+  - name: transaction_age_ms
+    description: Time elapsed since the transaction began in milliseconds.
 parameters:
   minimum_duration:
     type: duration
@@ -45,13 +47,14 @@ sql:
       postgresql: "14"
     statement: |
       SELECT pid
-           , usename AS user_name
            , datname AS database_name
            , application_name
+           , usename AS user_name
            , xact_start AS transaction_started
            , pg_catalog.now() - xact_start AS transaction_age
            , state
            , query
+           , (EXTRACT(EPOCH FROM (pg_catalog.now() - xact_start)) * 1000)::bigint AS transaction_age_ms
         FROM pg_catalog.pg_stat_activity
        WHERE pid <> pg_catalog.pg_backend_pid()
          AND pg_catalog.now() - xact_start >= @minimum_duration::interval

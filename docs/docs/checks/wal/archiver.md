@@ -14,10 +14,12 @@ $ pgcue run wal.archiver
 
 - WAL files are accumulating or an archive alert is firing.
 
+
 **Inspect**
 
 - Archive mode and whether the last failure is newer than the last success.
 - Whether the successful archive count advances between observations while WAL is being generated.
+
 
 **Result**
 
@@ -36,9 +38,11 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | `last_failed_time` | Time of the most recent failed archive attempt. |
 | `stats_reset` | Time at which archiver statistics were last reset. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

@@ -3,6 +3,8 @@ name: Connection exhaustion
 description: Investigate reports that applications cannot obtain database connections.
 topics: [activity]
 steps:
+  - check: activity.connection_capacity
+    reason: See how many connection slots are still available to applications.
   - check: activity.connections
     reason: Find which applications and roles hold the most connections and how many sessions are idle.
   - check: activity.idle_transactions

@@ -4,7 +4,7 @@
 
 **What it does**
 
-Ranks tables, individual partitions, and materialized views by total on-disk size in the connected database.
+Ranks tables, partitions, and materialized views by total on-disk size in the connected database.
 
 ```console
 $ pgcue run storage.largest_tables
@@ -14,9 +14,11 @@ $ pgcue run storage.largest_tables
 
 - You want to find which tables account for most of a database's storage.
 
+
 **Inspect**
 
 - The largest entries. Use storage.table_size to see the split between table and index storage.
+
 
 **Result**
 
@@ -31,15 +33,18 @@ Point-in-time measurement at execution time.
 | `total_bytes` | Total table, index, and TOAST size in bytes. |
 | `total_size` | Human-readable total table, index, and TOAST size. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of tables to show. Use NULL for no limit. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

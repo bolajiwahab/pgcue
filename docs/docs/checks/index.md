@@ -4,12 +4,14 @@
 
 Every check that ships with pgcue, by topic.
 
+
 ## Database activity { #activity }
 
 Connections, sessions, transactions, and backend activity.
 
 | Check | What it does |
 | --- | --- |
+| [`activity.connection_capacity`](activity/connection_capacity.md) | Shows how many PostgreSQL connection slots are available to applications. |
 | [`activity.connections`](activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
 | [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
@@ -32,7 +34,7 @@ Cluster, database, table, and index sizes.
 | [`storage.cluster_size`](storage/cluster_size.md) | Shows the combined on-disk size of the PostgreSQL cluster's tablespaces. |
 | [`storage.database_size`](storage/database_size.md) | Ranks databases by on-disk size or shows the size of one database. |
 | [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes in the connected database by on-disk size. |
-| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables, individual partitions, and materialized views by total on-disk size in the connected database. |
+| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables, partitions, and materialized views by total on-disk size in the connected database. |
 | [`storage.table_size`](storage/table_size.md) | Breaks down storage for a named table or partition into table and index sizes. |
 
 ## WAL { #wal }

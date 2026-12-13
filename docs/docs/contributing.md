@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to pgcue!.
 Contributions are welcome, whether they are bug reports, feature requests, code improvements, documentation updates, or new features. Contributions are welcome in form of Pull Requests. This guide will help you get started with the contributing process.
 
-For significant changes, such as new rules, please consider creating an [issue](https://github.com/bolajiwahab/pgcue/issues) to outline your proposed feature for discussion.
+For significant changes, such as new checks, please consider creating an [issue](https://github.com/bolajiwahab/pgcue/issues) to outline your proposed feature for discussion.
 
 ## Development
 
@@ -43,16 +43,18 @@ guidance:
 columns:
   - name: pid
     description: PostgreSQL backend process ID.
-  - name: user_name
-    description: Connected PostgreSQL role.
   - name: database_name
     description: Database to which the session is connected.
   - name: application_name
     description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
   - name: idle_since
     description: Time at which the session entered its current idle state.
   - name: idle_duration
     description: Time elapsed in the current idle state.
+  - name: idle_duration_ms
+    description: Time elapsed in the current idle state in milliseconds.
   - name: state
     description: Whether the session is idle in a transaction or an aborted transaction.
   - name: query
@@ -73,18 +75,18 @@ sql:
       postgresql: "14"
     statement: |
       SELECT pid
-           , usename AS user_name
            , datname AS database_name
            , application_name
+           , usename AS user_name
            , state_change AS idle_since
            , pg_catalog.now() - state_change AS idle_duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.now() - state_change)) * 1000)::bigint AS idle_duration_ms
            , state
            , query
         FROM pg_catalog.pg_stat_activity
        WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
          AND pg_catalog.now() - state_change >= @minimum_duration::interval
-       ORDER BY idle_since
-              , pid
+       ORDER BY idle_since DESC
        LIMIT @limit;
 ```
 

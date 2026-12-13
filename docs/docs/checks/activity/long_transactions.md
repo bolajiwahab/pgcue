@@ -15,10 +15,12 @@ $ pgcue run activity.long_transactions
 - Database-backed requests are slow or timing out.
 - Vacuum cannot remove old row versions.
 
+
 **Inspect**
 
 - Applications or users with the oldest open transactions.
 - Whether the session is active or idle in the transaction.
+
 
 **Result**
 
@@ -29,13 +31,15 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | PostgreSQL backend process ID. |
-| `user_name` | Connected PostgreSQL role. |
 | `database_name` | Database to which the session is connected. |
 | `application_name` | Client-supplied application name. |
+| `user_name` | Connected PostgreSQL role. |
 | `transaction_started` | Time at which the current transaction began. |
 | `transaction_age` | Time elapsed since the transaction began. |
 | `state` | Current session state. |
 | `query` | Most recently observed statement in the session. |
+| `transaction_age_ms` | Time elapsed since the transaction began in milliseconds. |
+
 
 ## Parameters
 
@@ -44,17 +48,21 @@ Current state at execution time.
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
 | `--minimum-duration` | duration | `5m` | Minimum time the transaction must have been open. |
 
+
 ## Privileges
 
 Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
+
 
 ## Compatibility
 
 - PostgreSQL 14+
 
+
 ## Related checks
 
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
+
 
 ## Used by investigations
 

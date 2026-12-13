@@ -14,9 +14,11 @@ $ pgcue run storage.database_size
 
 - You want to identify which databases use the most storage.
 
+
 **Inspect**
 
 - Databases that dominate storage or grow rapidly between snapshots.
+
 
 **Result**
 
@@ -29,15 +31,18 @@ Point-in-time measurement at execution time.
 | `database_name` | Database represented by the row. |
 | `size` | Human-readable on-disk database size. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--database` | string | `null` | Database to measure. Omit to show all databases. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

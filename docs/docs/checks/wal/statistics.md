@@ -14,10 +14,12 @@ $ pgcue run wal.statistics
 
 - You want to see how quickly the server is generating WAL.
 
+
 **Inspect**
 
 - The change in WAL bytes between observations with the same statistics reset time.
 - Increases in full WAL buffer events.
+
 
 **Result**
 
@@ -34,9 +36,11 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | `wal_buffer_full_events` | Times WAL data had to be written because WAL buffers were full. |
 | `stats_reset` | Time at which WAL statistics were last reset. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

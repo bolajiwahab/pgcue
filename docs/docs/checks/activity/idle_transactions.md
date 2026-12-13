@@ -15,9 +15,11 @@ $ pgcue run activity.idle_transactions
 - Vacuum cannot remove old row versions or tables are accumulating dead tuples.
 - Applications may be leaving transactions open between requests.
 
+
 **Inspect**
 
 - Applications or users with sessions that have been idle the longest.
+
 
 **Result**
 
@@ -28,13 +30,15 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | PostgreSQL backend process ID. |
-| `user_name` | Connected PostgreSQL role. |
 | `database_name` | Database to which the session is connected. |
 | `application_name` | Client-supplied application name. |
+| `user_name` | Connected PostgreSQL role. |
 | `idle_since` | Time at which the session entered its current idle state. |
 | `idle_duration` | Time elapsed in the current idle state. |
+| `idle_duration_ms` | Time elapsed in the current idle state in milliseconds. |
 | `state` | Whether the session is idle in a transaction or an aborted transaction. |
 | `query` | Most recently observed statement in the session. |
+
 
 ## Parameters
 
@@ -43,17 +47,21 @@ Current state at execution time.
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
 | `--minimum-duration` | duration | `5m` | Minimum time the session must have spent in its current idle state. |
 
+
 ## Privileges
 
 Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
+
 
 ## Compatibility
 
 - PostgreSQL 14+
 
+
 ## Related checks
 
 - [`activity.long_transactions`](../activity/long_transactions.md)
+
 
 ## Used by investigations
 

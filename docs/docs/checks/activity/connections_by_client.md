@@ -14,9 +14,11 @@ $ pgcue run activity.connections_by_client
 
 - An application holds many connections and you want to see whether one instance accounts for most of them.
 
+
 **Inspect**
 
 - Client addresses that hold substantially more connections than the others.
+
 
 **Result**
 
@@ -30,6 +32,7 @@ Current state at execution time.
 | `user_name` | Connected PostgreSQL role. |
 | `connections` | Number of connections from the address under the database role. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
@@ -37,13 +40,16 @@ Current state at execution time.
 | `--application-name` | string | `null` | Omit to show all applications. Use --application-name '' to show unnamed clients. |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
 
+
 ## Privileges
 
 Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

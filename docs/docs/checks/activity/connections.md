@@ -15,10 +15,12 @@ $ pgcue run activity.connections
 - Connection usage is unexpectedly high or a connection pool is exhausted.
 - Identifying which applications are using the most database connections.
 
+
 **Inspect**
 
 - Applications or users holding many connections.
 - Large groups of sessions that are idle or idle in a transaction.
+
 
 **Result**
 
@@ -35,25 +37,31 @@ Current state at execution time.
 | `idle` | Number of idle client sessions in the group. |
 | `idle_in_transaction` | Number of client sessions idle in a transaction, including aborted transactions. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
 
+
 ## Privileges
 
 Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
+
 
 ## Compatibility
 
 - PostgreSQL 14+
 
+
 ## Related checks
 
+- [`activity.connection_capacity`](../activity/connection_capacity.md)
 - [`activity.connections_by_client`](../activity/connections_by_client.md)
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
 - [`activity.long_transactions`](../activity/long_transactions.md)
+
 
 ## Used by investigations
 

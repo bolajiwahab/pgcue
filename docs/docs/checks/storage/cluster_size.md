@@ -14,9 +14,11 @@ $ pgcue run storage.cluster_size
 
 - You want to track how much storage the cluster uses for databases.
 
+
 **Inspect**
 
 - Changes in the total tablespace size between snapshots.
+
 
 **Result**
 
@@ -29,9 +31,11 @@ Point-in-time measurement at execution time.
 | `cluster_name` | Configured PostgreSQL cluster name, or UNSET. |
 | `total_cluster_size` | Combined size of all tablespaces. WAL files and server logs are outside this total. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 

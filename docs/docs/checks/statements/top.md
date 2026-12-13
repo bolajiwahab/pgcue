@@ -15,10 +15,12 @@ $ pgcue run statements.top
 - Database-backed requests are consistently slow.
 - Looking for expensive statements to investigate with EXPLAIN.
 
+
 **Inspect**
 
 - Average execution time alongside call count and total execution time.
 - Low cache hit percentages or substantial temporary data writes.
+
 
 **Result**
 
@@ -39,6 +41,7 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | `shared_buffer_hit_percent` | Percentage of shared block accesses served from shared buffers. |
 | `temp_written` | Human-readable temporary data written by the statement. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
@@ -47,13 +50,16 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of statements to show. Use NULL for no limit. |
 | `--minimum-calls` | integer, minimum 1 | `2` | Minimum number of calls required for a statement to be included. |
 
+
 ## Privileges
 
 Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
 
+
 ## Compatibility
 
 - pg_stat_statements 1.5+
+
 
 ## Related checks
 

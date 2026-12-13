@@ -14,9 +14,11 @@ $ pgcue run storage.largest_indexes
 
 - You want to see which indexes account for most of a database's index storage.
 
+
 **Inspect**
 
 - Large indexes with few scans over a representative period.
+
 
 **Result**
 
@@ -33,15 +35,18 @@ Point-in-time measurement at execution time.
 | `index_size_bytes` | On-disk index size in bytes. |
 | `index_size` | Human-readable on-disk index size. |
 
+
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of indexes to show. Use NULL for no limit. |
 
+
 ## Compatibility
 
 - PostgreSQL 14+
+
 
 ## Related checks
 
