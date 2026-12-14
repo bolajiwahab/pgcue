@@ -36,9 +36,9 @@ Current state at execution time.
 | `user_name` | Connected PostgreSQL role. |
 | `transaction_started` | Time at which the current transaction began. |
 | `transaction_age` | Time elapsed since the transaction began. |
+| `transaction_age_ms` | Time elapsed since the transaction began in milliseconds. |
 | `state` | Current session state. |
 | `query` | Most recently observed statement in the session. |
-| `transaction_age_ms` | Time elapsed since the transaction began in milliseconds. |
 
 
 ## Parameters

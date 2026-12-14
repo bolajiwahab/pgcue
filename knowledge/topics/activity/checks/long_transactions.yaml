@@ -21,16 +21,16 @@ columns:
     description: Client-supplied application name.
   - name: user_name
     description: Connected PostgreSQL role.
-  - name: transaction_started
+  - name: transaction_started_at
     description: Time at which the current transaction began.
   - name: transaction_age
     description: Time elapsed since the transaction began.
+  - name: transaction_age_ms
+    description: Time elapsed since the transaction began in milliseconds.
   - name: state
     description: Current session state.
   - name: query
     description: Most recently observed statement in the session.
-  - name: transaction_age_ms
-    description: Time elapsed since the transaction began in milliseconds.
 parameters:
   minimum_duration:
     type: duration
@@ -48,16 +48,14 @@ sql:
     statement: |
       SELECT pid
            , datname AS database_name
-           , application_name
+           , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
            , usename AS user_name
-           , xact_start AS transaction_started
-           , pg_catalog.now() - xact_start AS transaction_age
+           , xact_start AS transaction_started_at
+           , pg_catalog.statement_timestamp() - xact_start AS transaction_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - xact_start)) * 1000)::bigint AS transaction_age_ms
            , state
            , query
-           , (EXTRACT(EPOCH FROM (pg_catalog.now() - xact_start)) * 1000)::bigint AS transaction_age_ms
         FROM pg_catalog.pg_stat_activity
-       WHERE pid <> pg_catalog.pg_backend_pid()
-         AND pg_catalog.now() - xact_start >= @minimum_duration::interval
-       ORDER BY transaction_started
-              , pid
+       WHERE pg_catalog.statement_timestamp() - xact_start >= @minimum_duration::interval
+       ORDER BY transaction_age_ms DESC
        LIMIT @limit;

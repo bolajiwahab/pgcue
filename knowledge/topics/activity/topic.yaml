@@ -1,6 +1,6 @@
 ---
 name: Database activity
-description: Connections, sessions, transactions, and backend activity.
+description: Connections, sessions, transactions, and backend activities.
 overview: |-
   Each PostgreSQL client connection is served by a backend process, and its
   activity reflects both session and transaction state. Long-running transactions

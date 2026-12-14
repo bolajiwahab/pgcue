@@ -79,13 +79,14 @@ sql:
            , application_name
            , usename AS user_name
            , state_change AS idle_since
-           , pg_catalog.now() - state_change AS idle_duration
-           , (EXTRACT(EPOCH FROM (pg_catalog.now() - state_change)) * 1000)::bigint AS idle_duration_ms
+           , pg_catalog.statement_timestamp() - state_change AS idle_duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - state_change)) * 1000)::bigint
+             AS idle_duration_ms
            , state
            , query
         FROM pg_catalog.pg_stat_activity
        WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
-         AND pg_catalog.now() - state_change >= @minimum_duration::interval
+         AND pg_catalog.statement_timestamp() - state_change >= @minimum_duration::interval
        ORDER BY idle_since DESC
        LIMIT @limit;
 ```
