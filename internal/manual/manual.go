@@ -4,8 +4,6 @@ package manual
 import (
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 	"strings"
 
 	"github.com/bolajiwahab/pgcue/internal/catalogue"
@@ -54,7 +52,7 @@ func writeParameters(text *strings.Builder, parameters map[string]catalogue.Para
 		fmt.Fprintln(text, "  None")
 		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(parameters)) {
+	for _, name := range ParameterNames(parameters) {
 		parameter := parameters[name]
 		required := "no"
 		if parameter.Required {

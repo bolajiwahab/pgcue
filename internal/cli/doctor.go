@@ -52,7 +52,7 @@ func (app *App) writeDoctor(report pgcue.DoctorReport) error {
 		writeDoctorLine(&text, ok, "Role can read PostgreSQL monitoring views")
 	} else {
 		writeDoctorLine(&text, warning,
-			"Role is not a member of pg_monitor; some rows or columns may be hidden",
+			"Role lacks pg_monitor. Some checks may return incomplete results or fail with a permission error",
 		)
 	}
 	fmt.Fprintf(&text, "\n%s\n", style.Bold("Optional extensions"))

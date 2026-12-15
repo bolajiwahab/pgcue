@@ -7,6 +7,9 @@ overview: |-
   and sessions idle in a transaction can retain locks or delay vacuum cleanup,
   even when no statement is currently executing. Understanding these states helps
   investigate connection exhaustion, transaction delays, and database maintenance issues.
+
+  If an application cannot connect, check server-wide capacity first. If PostgreSQL
+  has room, check the application's connection pool and its role or database connection limits.
 key_concepts:
   - Idle sessions still consume connection slots and backend memory, even when no queries are executing.
   - An idle session is different from a session idle in a transaction.

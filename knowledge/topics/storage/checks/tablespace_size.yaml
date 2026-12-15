@@ -1,0 +1,46 @@
+---
+name: Tablespace size
+description: Ranks tablespaces by on-disk size or shows the size of one tablespace.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - Cluster size has grown and you want to know which tablespace holds the data.
+  inspect:
+    - Tablespaces whose size approaches the capacity of the volume they are stored on.
+    - The location, which shows whether a tablespace sits outside the data directory.
+  related:
+    - storage.cluster_size
+    - storage.largest_tablespaces
+    - storage.largest_databases
+columns:
+  - name: tablespace_name
+    description: Tablespace represented by the row.
+  - name: location
+    description: >-
+      Directory the tablespace is stored in. The built-in pg_default and pg_global tablespaces
+      live in the data directory and report it here.
+  - name: size
+    description: Human-readable on-disk tablespace size.
+  - name: size_bytes
+    description: On-disk tablespace size in bytes.
+parameters:
+  tablespace:
+    type: string
+    default: null
+    description: Tablespace to measure. Omit to show all tablespaces.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT spcname AS tablespace_name
+           , COALESCE(
+                 NULLIF(pg_catalog.pg_tablespace_location(oid), '')
+               , pg_catalog.current_setting('data_directory')
+             ) AS location
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_tablespace_size(oid)) AS size
+           , pg_catalog.pg_tablespace_size(oid) AS size_bytes
+        FROM pg_catalog.pg_tablespace
+       WHERE spcname = COALESCE(@tablespace, spcname)
+       ORDER BY size_bytes DESC NULLS LAST
+              , tablespace_name;

@@ -3,6 +3,11 @@ table th, table td {
     min-width: 180px;
 }
 
+.md-typeset .check-breadcrumb {
+  margin: 0 0 0.75em;
+  font-size: 0.85em;
+}
+
 .md-typeset .tagline {
   margin-top: -1.2em;
   padding: 0.1em 0 0.1em 0.75em;

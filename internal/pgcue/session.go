@@ -108,7 +108,7 @@ func (s *Session) warnVisibility(check catalogue.Check, info postgres.Connection
 	}
 	if !info.ReadAllStats {
 		if err := s.Warn(
-			"monitoring privileges are limited; other sessions' query text and statistics may be hidden. Results may be incomplete.",
+			"monitoring privileges are limited. Results may be incomplete or checks may fail with a permission error.",
 		); err != nil {
 			return err
 		}

@@ -9,17 +9,19 @@ guidance:
     - Looking for expensive statements to investigate with EXPLAIN.
   inspect:
     - Average execution time alongside call count and total execution time.
+    - High standard deviation relative to the average. Check the call count before interpreting the spread.
     - Low cache hit percentages or substantial temporary data writes.
   related:
     - activity.long_transactions
+    - activity.idle_transactions
 columns:
-  - name: user_name
-    description: PostgreSQL role that executed the statement.
+  - name: query_id
+    description: PostgreSQL identifier for the normalized statement.
   - name: database_name
     description: Database in which the statement was executed.
-  - name: queryid
-    description: PostgreSQL identifier for the normalized statement.
-  - name: toplevel
+  - name: user_name
+    description: PostgreSQL role that executed the statement.
+  - name: top_level
     description: Whether the statement was executed as a top-level statement when available.
   - name: query
     description: Representative text of the normalized statement.
@@ -27,11 +29,13 @@ columns:
     description: Number of times the normalized statement was executed.
   - name: mean_exec_time_ms
     description: Average statement execution time in milliseconds.
+  - name: stddev_exec_time_ms
+    description: Population standard deviation of execution times in milliseconds.
   - name: total_exec_time_ms
     description: Total statement execution time in milliseconds.
   - name: shared_buffer_hit_percent
     description: Percentage of shared block accesses served from shared buffers.
-  - name: temp_written
+  - name: temp_blocks_written
     description: Human-readable temporary data written by the statement.
 parameters:
   database:
@@ -53,20 +57,21 @@ sql:
   - requires:
       pg_stat_statements: "1.5"
     statement: |
-      SELECT pg_catalog.pg_get_userbyid(userid) AS user_name
+      SELECT queryid AS query_id
            , d.datname AS database_name
-           , queryid
-           , NULL::boolean AS toplevel
+           , pg_catalog.pg_get_userbyid(userid) AS user_name
+           , NULL::boolean AS top_level
            , query
            , calls
            , total_time / calls AS mean_exec_time_ms
+           , stddev_time AS stddev_exec_time_ms
            , total_time AS total_exec_time_ms
            , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
-             ) AS temp_written
-        FROM {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
-        JOIN pg_catalog.pg_database AS d
+             ) AS temp_blocks_written
+        FROM pg_catalog.pg_database AS d
+        JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
          AND d.datname = COALESCE(@database, pg_catalog.current_database())
@@ -77,20 +82,21 @@ sql:
   - requires:
       pg_stat_statements: "1.8"
     statement: |
-      SELECT pg_catalog.pg_get_userbyid(userid) AS user_name
+      SELECT queryid AS query_id
            , d.datname AS database_name
-           , queryid
-           , NULL::boolean AS toplevel
+           , pg_catalog.pg_get_userbyid(userid) AS user_name
+           , NULL::boolean AS top_level
            , query
            , calls
            , mean_exec_time AS mean_exec_time_ms
+           , stddev_exec_time AS stddev_exec_time_ms
            , total_exec_time AS total_exec_time_ms
            , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
-             ) AS temp_written
-        FROM {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
-        JOIN pg_catalog.pg_database AS d
+             ) AS temp_blocks_written
+        FROM pg_catalog.pg_database AS d
+        JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
          AND d.datname = COALESCE(@database, pg_catalog.current_database())
@@ -101,20 +107,21 @@ sql:
   - requires:
       pg_stat_statements: "1.9"
     statement: |
-      SELECT pg_catalog.pg_get_userbyid(userid) AS user_name
+      SELECT queryid AS query_id
            , d.datname AS database_name
-           , queryid
-           , toplevel
+           , pg_catalog.pg_get_userbyid(userid) AS user_name
+           , toplevel AS top_level
            , query
            , calls
            , mean_exec_time AS mean_exec_time_ms
+           , stddev_exec_time AS stddev_exec_time_ms
            , total_exec_time AS total_exec_time_ms
            , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
-             ) AS temp_written
-        FROM {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
-        JOIN pg_catalog.pg_database AS d
+             ) AS temp_blocks_written
+        FROM pg_catalog.pg_database AS d
+        JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
          AND d.datname = COALESCE(@database, pg_catalog.current_database())

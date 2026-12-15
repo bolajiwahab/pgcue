@@ -1,20 +1,23 @@
 ---
 name: Database size
 description: Ranks databases by on-disk size or shows the size of one database.
+requires_monitor: true
 result: snapshot
 guidance:
   use_when:
-    - You want to identify which databases use the most storage.
+    - You want to identify which databases are using the most storage.
   inspect:
     - Databases that dominate storage or grow rapidly between snapshots.
   related:
-    - storage.cluster_size
     - storage.largest_tables
+    - storage.largest_indexes
 columns:
   - name: database_name
     description: Database represented by the row.
   - name: size
     description: Human-readable on-disk database size.
+  - name: size_bytes
+    description: On-disk database size in bytes.
 parameters:
   database:
     type: string
@@ -24,14 +27,9 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      WITH sizes AS MATERIALIZED (
-          SELECT datname AS database_name
-               , pg_catalog.pg_database_size(oid) AS size_bytes
-            FROM pg_catalog.pg_database
-           WHERE datname = COALESCE(@database, datname)
-      )
-      SELECT database_name
-           , pg_catalog.pg_size_pretty(size_bytes) AS size
-        FROM sizes
-       ORDER BY size_bytes DESC NULLS LAST
-              , database_name;
+      SELECT datname AS database_name
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_database_size(oid)) AS size
+           , pg_catalog.pg_database_size(oid) AS size_bytes
+        FROM pg_catalog.pg_database
+       WHERE datname = COALESCE(@database, datname)
+       ORDER BY size_bytes DESC NULLS LAST;

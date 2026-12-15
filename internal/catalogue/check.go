@@ -37,7 +37,7 @@ type Check struct {
 	TopicID     string `yaml:"-"`
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
-	// RequiresMonitor marks checks whose output may be incomplete without monitoring privileges.
+	// RequiresMonitor marks checks that may return incomplete results or fail without monitoring privileges.
 	RequiresMonitor bool                 `yaml:"requires_monitor,omitempty"`
 	Guidance        Guidance             `yaml:"guidance,omitempty"`
 	Result          ResultSemantics      `yaml:"result,omitempty"`
@@ -46,8 +46,7 @@ type Check struct {
 	SQL             []SQLVariant         `yaml:"sql"`
 }
 
-// Column is a result column and what it means. Columns are a sequence so that a check
-// declares them in the order its SQL returns them.
+// Column names and describes a field returned by a check.
 type Column struct {
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`

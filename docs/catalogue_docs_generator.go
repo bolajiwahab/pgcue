@@ -46,7 +46,7 @@ func generate() error {
 		return err
 	}
 	// Clear generated sections so pages for removed catalogue entries disappear.
-	for _, section := range []string{"checks", "investigations"} {
+	for _, section := range []string{"checks", "investigations", "topics"} {
 		if err := os.RemoveAll(filepath.Join(pagesDir, section)); err != nil {
 			return err
 		}
@@ -83,6 +83,15 @@ func renderPages(layout *template.Template, catalog *catalogue.Catalogue) (map[s
 	if err := render("investigations", "investigations/index.md", catalog.Investigations()); err != nil {
 		return nil, err
 	}
+	topics := catalog.Topics()
+	if err := render("topics", "topics.md", topics); err != nil {
+		return nil, err
+	}
+	for _, topic := range topics {
+		if err := render("topic", topicPath(topic.ID), topic); err != nil {
+			return nil, err
+		}
+	}
 	for _, check := range catalog.Checks() {
 		if err := render("check", "checks/"+checkPath(check.ID), check); err != nil {
 			return nil, err
@@ -98,14 +107,16 @@ func renderPages(layout *template.Template, catalog *catalogue.Catalogue) (map[s
 
 func pageFunctions(catalog *catalogue.Catalogue) template.FuncMap {
 	return template.FuncMap{
-		"stepNumber": func(index int) int { return index + 1 },
-		"cell":       func(text string) string { return strings.ReplaceAll(text, "|", `\|`) },
-		"checkPath":  checkPath,
-		"command":    func(check catalogue.Check) string { return manual.CheckCommand(output.Style{}, check) },
-		"default":    manual.FormatDefault,
-		"flag":       manual.FlagName,
-		"result":     manual.ResultSemantics,
-		"minimums":   minimumRequirements,
+		"stepNumber":     func(index int) int { return index + 1 },
+		"cell":           func(text string) string { return strings.ReplaceAll(text, "|", `\|`) },
+		"checkPath":      checkPath,
+		"topicPath":      topicPath,
+		"command":        func(check catalogue.Check) string { return manual.CheckCommand(output.Style{}, check) },
+		"parameterNames": manual.ParameterNames,
+		"default":        manual.FormatDefault,
+		"flag":           manual.FlagName,
+		"result":         manual.ResultSemantics,
+		"minimums":       minimumRequirements,
 		"checkName": func(id string) string {
 			check, _ := catalog.GetCheck(id)
 			return check.Name
@@ -114,6 +125,8 @@ func pageFunctions(catalog *catalogue.Catalogue) template.FuncMap {
 			topic, _ := catalog.GetTopic(id)
 			return topic.Name
 		},
+		"checksForTopic":         catalog.ChecksForTopic,
+		"investigationsForTopic": catalog.InvestigationsForTopic,
 		"usedBy": func(checkID string) []catalogue.Investigation {
 			return slices.DeleteFunc(catalog.Investigations(), func(investigation catalogue.Investigation) bool {
 				return !slices.ContainsFunc(investigation.Steps, func(step catalogue.InvestigationStep) bool {
@@ -125,6 +138,8 @@ func pageFunctions(catalog *catalogue.Catalogue) template.FuncMap {
 }
 
 func checkPath(id string) string { return strings.Replace(id, ".", "/", 1) + ".md" }
+
+func topicPath(id string) string { return "topics/" + id + ".md" }
 
 // minimumRequirements keeps the variants that each add supported environments.
 func minimumRequirements(variants []catalogue.SQLVariant) []catalogue.SQLVariant {

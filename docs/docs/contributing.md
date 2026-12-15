@@ -93,7 +93,7 @@ sql:
 
 | Field | Meaning |
 | --- | --- |
-| `requires_monitor` | Results are incomplete without `pg_monitor`, so pgcue warns when it runs the check as a role that lacks it. |
+| `requires_monitor` | The check may return incomplete results or fail with a permission error, so pgcue warns when monitoring privileges are limited. |
 | `result` | `current` for a state at the moment of the run, `cumulative` for counters since the last statistics reset. |
 | `guidance` | What `describe` shows: when to use the check, what to inspect, and related checks. |
 | `columns` | Each result column's `name` and `description`, listed in the order the SQL returns them. |
@@ -112,7 +112,7 @@ Write each variant as a complete SQL statement. `make test-integration` runs the
 make test-unit                              # loads and validates every check
 PG_MAJOR_VERSION=18 make test-integration   # runs checks against PostgreSQL 18
 go run ./cmd/pgcue describe activity.idle_transactions
-make docs                                   # regenerates the check and investigation pages
+make docs                                   # regenerates the catalogue pages
 ```
 
 Run the integration tests on the oldest and newest version each variant supports, and commit the regenerated pages with the check. To use the check in an investigation, add it as a step, with its `check` ID and a `reason`, in `knowledge/investigations/<id>.yaml`.
@@ -128,7 +128,7 @@ Run the integration tests on the oldest and newest version each variant supports
 | `make test-integration` | Runs every test against PostgreSQL in Docker. Set `PG_MAJOR_VERSION` to choose the version, `14` by default. |
 | `make check-coverage` | Measures integration test coverage and applies the exclusions and thresholds in `.testcoverage.yml`. |
 | `make tidy` | Tidies `go.mod` and `go.sum`. |
-| `make docs` | Regenerates the check and investigation pages and the command help. CI fails when they are out of date. |
+| `make docs` | Regenerates the catalogue pages and command help. CI fails when they are out of date. |
 | `make docs-serve` | Serves the existing docs locally. |
 | `make vulncheck` | Scans the dependencies with govulncheck. |
 | `make check` | Runs the formatting check, lint, govulncheck, the pre-commit hooks and the integration tests. |

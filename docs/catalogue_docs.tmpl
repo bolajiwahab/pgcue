@@ -2,6 +2,38 @@
 
 {{end}}
 
+{{define "topics"}}{{template "notice"}}# Topics
+
+Learn what to look for in PostgreSQL and find the checks that can help.
+
+| Topic | What it covers |
+| --- | --- |
+{{range .}}| [{{.Name}}]({{topicPath .ID}}) | {{cell .Description}} |
+{{end}}{{end}}
+
+{{define "topic"}}{{template "notice"}}# {{.Name}}
+
+{{.Overview}}{{with .KeyConcepts}}
+
+## Key concepts
+
+{{range .}}- {{.}}
+{{end}}{{end}}{{with investigationsForTopic .ID}}
+
+## Investigations
+
+| Investigation | What it does |
+| --- | --- |
+{{range .}}| [{{cell .Name}}](../investigations/{{.ID}}.md) | {{cell .Description}} |
+{{end}}{{end}}{{with checksForTopic .ID}}
+
+## Checks
+
+| Check | What it does |
+| --- | --- |
+{{range .}}| [`{{.ID}}`](../checks/{{checkPath .ID}}) | {{cell .Description}} |
+{{end}}{{end}}{{end}}
+
 {{define "checks"}}{{template "notice"}}# Checks
 
 Every check that ships with pgcue, by topic.
@@ -25,14 +57,17 @@ Every investigation that ships with pgcue. [Running investigations](../running-i
 {{range .}}| [`{{.ID}}`]({{.ID}}.md) | {{cell .Description}} |
 {{end}}{{end}}
 
-{{define "check"}}{{template "notice"}}# {{.Name}}
+{{define "check"}}{{template "notice"}}[Topics](../../topics.md) › [{{topicName .TopicID}}](../../{{topicPath .TopicID}})
+{ .check-breadcrumb }
+
+# {{.Name}}
 
 **What it does**
 
 {{.Description}}
 
-```console
-$ {{command .}}
+```sh
+{{command .}}
 ```
 
 **Use when**
@@ -54,18 +89,18 @@ $ {{command .}}
 | Column | Meaning |
 | --- | --- |
 {{range .Columns}}| `{{.Name}}` | {{cell .Description}} |
-{{end}}{{with .Parameters}}
+{{end}}{{with .Parameters}}{{$parameters := .}}
 
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-{{range $name, $parameter := .}}| `--{{flag $name}}` | {{$parameter.Type}}{{with .Minimum}}, minimum {{.}}{{end}}{{if .Nullable}}, accepts NULL{{end}}{{if .Required}}, required | None{{else}} | `{{default .Default}}`{{end}} | {{cell .Description}} |
+{{range $name := parameterNames $parameters}}{{$parameter := index $parameters $name}}| `--{{flag $name}}` | {{$parameter.Type}}{{with $parameter.Minimum}}, minimum {{.}}{{end}}{{if $parameter.Nullable}}, accepts NULL{{end}}{{if $parameter.Required}}, required | None{{else}} | `{{default $parameter.Default}}`{{end}} | {{cell $parameter.Description}} |
 {{end}}{{end}}{{if .RequiresMonitor}}
 
 ## Privileges
 
-Without membership of `pg_monitor`, other sessions' query text and statistics may be hidden, and pgcue warns that results may be incomplete.
+Without `pg_monitor`, some checks may return incomplete results or fail with a permission error. pgcue warns when monitoring privileges are limited.
 {{end}}
 
 ## Compatibility
@@ -101,5 +136,5 @@ $ pgcue run {{.ID}}
 
 ## Topics
 
-{{range .Topics}}- [{{topicName .}}](../checks/index.md#{{.}})
+{{range .Topics}}- [{{topicName .}}](../{{topicPath .}})
 {{end}}{{end}}

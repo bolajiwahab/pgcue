@@ -1,0 +1,88 @@
+---
+name: Index size
+description: Shows the on-disk size of a named index, including its leaf indexes if it is partitioned.
+result: snapshot
+guidance:
+  use_when:
+    - You want to track the size of one index over time.
+  inspect:
+    - Changes in size between snapshots, such as before and after an index rebuild.
+  related:
+    - storage.largest_indexes
+    - storage.table_size
+columns:
+  - name: schema_name
+    description: Schema containing the index.
+  - name: table_name
+    description: Table indexed by the index.
+  - name: index_name
+    description: Index represented by the row.
+  - name: index_size
+    description: Human-readable on-disk index size.
+  - name: index_size_bytes
+    description: On-disk index size in bytes.
+parameters:
+  schema:
+    type: string
+    required: true
+    description: Schema containing the index.
+  index:
+    type: string
+    required: true
+    description: Index name.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH indexes AS (
+          SELECT c.oid
+               , c.relkind
+               , n.nspname AS schema_name
+               , t.relname AS table_name
+               , c.relname AS index_name
+            FROM pg_catalog.pg_namespace AS n
+            JOIN pg_catalog.pg_class AS c
+              ON c.relnamespace = n.oid
+            JOIN pg_catalog.pg_index AS i
+              ON i.indexrelid = c.oid
+            JOIN pg_catalog.pg_class AS t
+              ON t.oid = i.indrelid
+           WHERE c.relkind IN ('i', 'I')
+             AND n.nspname = @schema::text
+             AND c.relname = @index::text
+      )
+      , relations_to_measure AS (
+          SELECT i.schema_name
+               , i.table_name
+               , i.index_name
+               , i.oid AS relation_oid
+            FROM indexes AS i
+           WHERE i.relkind = 'i'
+
+          UNION ALL
+
+          SELECT i.schema_name
+               , i.table_name
+               , i.index_name
+               , tree.relid AS relation_oid
+            FROM indexes AS i
+            LEFT JOIN pg_catalog.pg_partition_tree(i.oid) AS tree
+              ON tree.isleaf
+           WHERE i.relkind = 'I'
+      )
+      , sizes AS (
+          SELECT schema_name
+               , table_name
+               , index_name
+               , COALESCE(pg_catalog.sum(pg_catalog.pg_table_size(relation_oid)), 0)::bigint AS index_size_bytes
+            FROM relations_to_measure
+           GROUP BY schema_name
+                  , table_name
+                  , index_name
+      )
+      SELECT schema_name
+           , table_name
+           , index_name
+           , pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
+           , index_size_bytes
+        FROM sizes;

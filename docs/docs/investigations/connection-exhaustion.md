@@ -21,4 +21,4 @@ $ pgcue run connection-exhaustion
 
 ## Topics
 
-- [Database activity](../checks/index.md#activity)
+- [Database activity](../topics/activity.md)

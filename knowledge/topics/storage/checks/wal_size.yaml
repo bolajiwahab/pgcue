@@ -1,0 +1,54 @@
+---
+name: WAL size
+description: Shows how much write-ahead log is currently retained on disk in pg_wal.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - The data directory is larger than the tablespace sizes account for.
+    - You want to know whether WAL is being retained rather than recycled.
+  inspect:
+    - retained_bytes against max_wal_size, since a large excess means something is holding WAL back.
+    - ready_to_archive, which grows when the archiver cannot keep up with WAL generation.
+  related:
+    - storage.cluster_size
+    - storage.largest_tablespaces
+    - wal.archiver
+    - wal.statistics
+columns:
+  - name: retained_size
+    description: Human-readable total size of the files currently in pg_wal.
+  - name: retained_bytes
+    description: >-
+      Total size in bytes of the files currently in pg_wal. This is WAL retained on disk, which
+      is a different question from how much WAL the server has generated.
+  - name: segment_count
+    description: Number of WAL segment files in pg_wal, excluding history, backup, and partial files.
+  - name: oldest_segment
+    description: Name of the oldest WAL segment file in pg_wal.
+  - name: newest_segment
+    description: Name of the newest WAL segment file in pg_wal.
+  - name: ready_to_archive
+    description: >-
+      WAL segments marked ready for archiving that have not been archived yet. Zero when
+      archiving is disabled.
+  - name: max_wal_size
+    description: >-
+      Configured max_wal_size. PostgreSQL aims to keep pg_wal near this size but exceeds it
+      when WAL cannot be recycled.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT pg_catalog.pg_size_pretty(pg_catalog.sum(size)) AS retained_size
+           , pg_catalog.sum(size)::bigint AS retained_bytes
+           , pg_catalog.count(*) FILTER (WHERE name ~ '^[0-9A-F]{24}$') AS segment_count
+           , pg_catalog.min(name) FILTER (WHERE name ~ '^[0-9A-F]{24}$') AS oldest_segment
+           , pg_catalog.max(name) FILTER (WHERE name ~ '^[0-9A-F]{24}$') AS newest_segment
+           , (
+               SELECT pg_catalog.count(*)
+                 FROM pg_catalog.pg_ls_archive_statusdir()
+                WHERE name ~ '^[0-9A-F]{24}.ready$'
+             ) AS ready_to_archive
+           , pg_catalog.current_setting('max_wal_size') AS max_wal_size
+        FROM pg_catalog.pg_ls_waldir();

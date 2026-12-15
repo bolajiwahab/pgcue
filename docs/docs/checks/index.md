@@ -7,7 +7,7 @@ Every check that ships with pgcue, by topic.
 
 ## Database activity { #activity }
 
-Connections, sessions, transactions, and backend activity.
+Connections, sessions, transactions, and backend activities.
 
 | Check | What it does |
 | --- | --- |
@@ -27,15 +27,20 @@ Statement workload and query performance.
 
 ## Storage { #storage }
 
-Cluster, database, table, and index sizes.
+Cluster, tablespace, database, table, index, and write-ahead log sizes.
 
 | Check | What it does |
 | --- | --- |
-| [`storage.cluster_size`](storage/cluster_size.md) | Shows the combined on-disk size of the PostgreSQL cluster's tablespaces. |
+| [`storage.cluster_size`](storage/cluster_size.md) | Shows the combined size of all tablespaces, which is the data the cluster stores. |
 | [`storage.database_size`](storage/database_size.md) | Ranks databases by on-disk size or shows the size of one database. |
-| [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes in the connected database by on-disk size. |
-| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables, partitions, and materialized views by total on-disk size in the connected database. |
-| [`storage.table_size`](storage/table_size.md) | Breaks down storage for a named table or partition into table and index sizes. |
+| [`storage.index_size`](storage/index_size.md) | Shows the on-disk size of a named index, including its leaf indexes if it is partitioned. |
+| [`storage.largest_databases`](storage/largest_databases.md) | Ranks the largest databases on the server by on-disk size. |
+| [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes by on-disk size, combining leaf indexes under their parent index. |
+| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables and materialized views by on-disk size, combining partitions under their parent table. |
+| [`storage.largest_tablespaces`](storage/largest_tablespaces.md) | Ranks the largest tablespaces in the cluster by on-disk size. |
+| [`storage.table_size`](storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
+| [`storage.tablespace_size`](storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
+| [`storage.wal_size`](storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
 
 ## WAL { #wal }
 

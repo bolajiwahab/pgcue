@@ -10,6 +10,7 @@ guidance:
     - Increases in full WAL buffer events.
   related:
     - wal.archiver
+    - storage.wal_size
 columns:
   - name: wal_records
     description: WAL records generated.

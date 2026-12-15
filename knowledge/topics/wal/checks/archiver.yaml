@@ -10,6 +10,7 @@ guidance:
     - Whether the successful archive count advances between observations while WAL is being generated.
   related:
     - wal.statistics
+    - storage.wal_size
 columns:
   - name: archive_mode
     description: Configured PostgreSQL archive mode.

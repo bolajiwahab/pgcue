@@ -1,0 +1,38 @@
+---
+name: Largest databases
+description: Ranks the largest databases on the server by on-disk size.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - Cluster storage is growing and you want to find the databases using the most space.
+  inspect:
+    - Databases that use a large share of the cluster's storage or grow quickly between runs.
+  related:
+    - storage.database_size
+    - storage.largest_tables
+    - storage.largest_indexes
+columns:
+  - name: database_name
+    description: Database represented by the row.
+  - name: size
+    description: Human-readable on-disk database size.
+  - name: size_bytes
+    description: On-disk database size in bytes.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of databases to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT datname AS database_name
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_database_size(oid)) AS size
+           , pg_catalog.pg_database_size(oid) AS size_bytes
+        FROM pg_catalog.pg_database
+       ORDER BY size_bytes DESC NULLS LAST
+       LIMIT @limit;
