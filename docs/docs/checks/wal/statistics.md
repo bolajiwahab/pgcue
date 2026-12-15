@@ -34,8 +34,8 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 | --- | --- |
 | `wal_records` | WAL records generated. |
 | `wal_full_page_images` | Full-page images written to WAL. |
-| `wal_bytes` | Total bytes of WAL generated. |
 | `wal_bytes_pretty` | Human-readable total WAL generated. |
+| `wal_bytes` | Total bytes of WAL generated. |
 | `wal_buffer_full_events` | Times WAL data had to be written because WAL buffers were full. |
 | `stats_reset` | Time at which WAL statistics were last reset. |
 
