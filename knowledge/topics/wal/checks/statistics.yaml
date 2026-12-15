@@ -16,10 +16,10 @@ columns:
     description: WAL records generated.
   - name: wal_full_page_images
     description: Full-page images written to WAL.
-  - name: wal_bytes
-    description: Total bytes of WAL generated.
   - name: wal_bytes_pretty
     description: Human-readable total WAL generated.
+  - name: wal_bytes
+    description: Total bytes of WAL generated.
   - name: wal_buffer_full_events
     description: Times WAL data had to be written because WAL buffers were full.
   - name: stats_reset
@@ -30,8 +30,8 @@ sql:
     statement: |
       SELECT wal_records
            , wal_fpi AS wal_full_page_images
-           , wal_bytes
            , pg_catalog.pg_size_pretty(wal_bytes) AS wal_bytes_pretty
+           , wal_bytes
            , wal_buffers_full AS wal_buffer_full_events
            , stats_reset
         FROM pg_catalog.pg_stat_wal;
