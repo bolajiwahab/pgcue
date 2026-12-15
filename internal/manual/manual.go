@@ -4,8 +4,6 @@ package manual
 import (
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 	"strings"
 
 	"github.com/bolajiwahab/pgcue/internal/catalogue"
@@ -30,8 +28,8 @@ func Check(w io.Writer, style output.Style, check catalogue.Check) error {
 	writeBullets(&text, style.Bold("Use when:"), check.Guidance.UseWhen)
 	writeBullets(&text, style.Bold("Inspect:"), check.Guidance.Inspect)
 	fmt.Fprintf(&text, "\n%s\n", style.Bold("Result columns:"))
-	for _, name := range slices.Sorted(maps.Keys(check.Columns)) {
-		fmt.Fprintf(&text, "  %s: %s\n", style.Green(name), check.Columns[name])
+	for _, column := range check.Columns {
+		fmt.Fprintf(&text, "  %s: %s\n", style.Green(column.Name), column.Description)
 	}
 	if len(check.Guidance.Related) > 0 {
 		fmt.Fprintf(&text, "\n%s\n", style.Bold("Related checks:"))
@@ -54,7 +52,7 @@ func writeParameters(text *strings.Builder, parameters map[string]catalogue.Para
 		fmt.Fprintln(text, "  None")
 		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(parameters)) {
+	for _, name := range ParameterNames(parameters) {
 		parameter := parameters[name]
 		required := "no"
 		if parameter.Required {

@@ -37,13 +37,19 @@ type Check struct {
 	TopicID     string `yaml:"-"`
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
-	// RequiresMonitor marks checks whose output may be incomplete without monitoring privileges.
+	// RequiresMonitor marks checks that may return incomplete results or fail without monitoring privileges.
 	RequiresMonitor bool                 `yaml:"requires_monitor,omitempty"`
 	Guidance        Guidance             `yaml:"guidance,omitempty"`
 	Result          ResultSemantics      `yaml:"result,omitempty"`
-	Columns         map[string]string    `yaml:"columns,omitempty"`
+	Columns         []Column             `yaml:"columns,omitempty"`
 	Parameters      map[string]Parameter `yaml:"parameters,omitempty"`
 	SQL             []SQLVariant         `yaml:"sql"`
+}
+
+// Column names and describes a field returned by a check.
+type Column struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
 }
 
 func (check Check) searchText() string {
@@ -51,8 +57,8 @@ func (check Check) searchText() string {
 	parts = append(parts, check.Guidance.UseWhen...)
 	parts = append(parts, check.Guidance.Inspect...)
 
-	for _, name := range sortedKeys(check.Columns) {
-		parts = append(parts, name, check.Columns[name])
+	for _, column := range check.Columns {
+		parts = append(parts, column.Name, column.Description)
 	}
 
 	for _, name := range sortedKeys(check.Parameters) {

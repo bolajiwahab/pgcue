@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to pgcue!.
 Contributions are welcome, whether they are bug reports, feature requests, code improvements, documentation updates, or new features. Contributions are welcome in form of Pull Requests. This guide will help you get started with the contributing process.
 
-For significant changes, such as new rules, please consider creating an [issue](https://github.com/bolajiwahab/pgcue/issues) to outline your proposed feature for discussion.
+For significant changes, such as new checks, please consider creating an [issue](https://github.com/bolajiwahab/pgcue/issues) to outline your proposed feature for discussion.
 
 ## Development
 
@@ -29,7 +29,7 @@ A check is one YAML file, and its path sets its ID. Use the bundled `activity.id
 ```yaml
 ---
 name: Idle transactions
-description: Shows sessions left idle inside a transaction beyond a specified duration.
+description: Ranks sessions by how long they have been idle in a transaction.
 requires_monitor: true
 result: current
 guidance:
@@ -37,24 +37,33 @@ guidance:
     - Vacuum cannot remove old row versions or tables are accumulating dead tuples.
     - Applications may be leaving transactions open between requests.
   inspect:
-    - Old transaction start times and long idle durations.
-    - Repeated application names, users, or query patterns.
+    - Applications or users with sessions that have been idle the longest.
   related:
     - activity.long_transactions
 columns:
-  application_name: Client-supplied application name.
-  database_name: Database to which the session is connected.
-  duration: Time elapsed since the transaction began.
-  pid: PostgreSQL backend process ID.
-  query: Most recently observed statement in the session.
-  state: Current backend state.
-  transaction_started: Time at which the current transaction began.
-  user_name: Connected PostgreSQL role.
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: database_name
+    description: Database to which the session is connected.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: idle_since
+    description: Time at which the session entered its current idle state.
+  - name: idle_duration
+    description: Time elapsed in the current idle state.
+  - name: idle_duration_ms
+    description: Time elapsed in the current idle state in milliseconds.
+  - name: state
+    description: Whether the session is idle in a transaction or an aborted transaction.
+  - name: query
+    description: Most recently observed statement in the session.
 parameters:
   minimum_duration:
     type: duration
     default: 5m
-    description: Minimum time a transaction must have remained open.
+    description: Minimum time the session must have spent in its current idle state.
   limit:
     type: integer
     minimum: 1
@@ -66,45 +75,44 @@ sql:
       postgresql: "14"
     statement: |
       SELECT pid
-           , usename AS user_name
            , datname AS database_name
            , application_name
-           , xact_start AS transaction_started
-           , pg_catalog.now() - xact_start AS duration
+           , usename AS user_name
+           , state_change AS idle_since
+           , pg_catalog.statement_timestamp() - state_change AS idle_duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - state_change)) * 1000)::bigint
+             AS idle_duration_ms
            , state
            , query
         FROM pg_catalog.pg_stat_activity
        WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
-         AND xact_start IS NOT NULL
-         AND pid <> pg_catalog.pg_backend_pid()
-         AND pg_catalog.now() - xact_start >= @minimum_duration::interval
-       ORDER BY xact_start
-              , pid
+         AND pg_catalog.statement_timestamp() - state_change >= @minimum_duration::interval
+       ORDER BY idle_since DESC
        LIMIT @limit;
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `requires_monitor` | Results are incomplete without `pg_monitor`, so pgcue warns when it runs the check as a role that lacks it. |
+| `requires_monitor` | The check may return incomplete results or fail with a permission error, so pgcue warns when monitoring privileges are limited. |
 | `result` | `current` for a state at the moment of the run, `cumulative` for counters since the last statistics reset. |
 | `guidance` | What `describe` shows: when to use the check, what to inspect, and related checks. |
-| `columns` | Every column the SQL returns, with its meaning. |
+| `columns` | Each result column's `name` and `description`, listed in the order the SQL returns them. |
 | `parameters` | Each parameter's `type` (`string`, `integer`, `boolean` or `duration`), `default`, and optionally `minimum`, `nullable` or `required`. The SQL refers to it as `@name`. |
 | `sql` | One or more variants, each with the minimum PostgreSQL or extension version it `requires`. |
 
 ### Version variants
 
-When a catalog view changes between PostgreSQL versions, add SQL variants that return the same columns. pgcue runs the most specific variant the server satisfies. For example, [`wal.statistics`](checks/wal/statistics.md) has variants for PostgreSQL 14+ and 18+. The 18+ variant returns `NULL` for the write and sync fields that were removed from `pg_stat_wal`.
+When a catalog view changes between PostgreSQL or extension versions, add SQL variants that return the same columns in the same order. pgcue runs the most specific variant the server satisfies. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 
-A variant can also require an extension. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
+Write each variant as a complete SQL statement. `make test-integration` runs the variants selected by the PostgreSQL and extension versions in the test environment.
 
 ### Validate
 
 ```sh
 make test-unit                              # loads and validates every check
-PG_MAJOR_VERSION=18 make test-integration   # runs every variant on that version
+PG_MAJOR_VERSION=18 make test-integration   # runs checks against PostgreSQL 18
 go run ./cmd/pgcue describe activity.idle_transactions
-make docs                                   # regenerates the check and investigation pages
+make docs                                   # regenerates the catalogue pages
 ```
 
 Run the integration tests on the oldest and newest version each variant supports, and commit the regenerated pages with the check. To use the check in an investigation, add it as a step, with its `check` ID and a `reason`, in `knowledge/investigations/<id>.yaml`.
@@ -120,7 +128,7 @@ Run the integration tests on the oldest and newest version each variant supports
 | `make test-integration` | Runs every test against PostgreSQL in Docker. Set `PG_MAJOR_VERSION` to choose the version, `14` by default. |
 | `make check-coverage` | Measures integration test coverage and applies the exclusions and thresholds in `.testcoverage.yml`. |
 | `make tidy` | Tidies `go.mod` and `go.sum`. |
-| `make docs` | Regenerates the check and investigation pages and the command help. CI fails when they are out of date. |
+| `make docs` | Regenerates the catalogue pages and command help. CI fails when they are out of date. |
 | `make docs-serve` | Serves the existing docs locally. |
 | `make vulncheck` | Scans the dependencies with govulncheck. |
 | `make check` | Runs the formatting check, lint, govulncheck, the pre-commit hooks and the integration tests. |

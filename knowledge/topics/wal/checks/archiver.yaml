@@ -1,29 +1,39 @@
 ---
-name: WAL archiver statistics
-description: Shows successful and failed write-ahead log archive operations.
+name: WAL archive status
+description: Shows whether WAL archiving is enabled and when it last succeeded or failed.
 result: cumulative
 guidance:
   use_when:
-    - WAL files are accumulating or archive-related alerts are firing.
-    - Confirming whether archive commands continue to succeed.
+    - WAL files are accumulating or an archive alert is firing.
   inspect:
-    - Recent failures and a last successful archive time that is unexpectedly old.
-    - Counter changes relative to the statistics reset time.
+    - Archive mode and whether the last failure is newer than the last success.
+    - Whether the successful archive count advances between observations while WAL is being generated.
   related:
     - wal.statistics
+    - storage.wal_size
 columns:
-  archived_count: WAL files successfully archived since statistics were reset.
-  failed_count: Failed archive attempts since statistics were reset.
-  last_archived_time: Time of the most recent successful archive.
-  last_archived_wal: Name of the most recently archived WAL file.
-  last_failed_time: Time of the most recent failed archive attempt.
-  last_failed_wal: Name of the WAL file involved in the most recent failure.
-  stats_reset: Time at which archiver statistics were last reset.
+  - name: archive_mode
+    description: Configured PostgreSQL archive mode.
+  - name: archived_count
+    description: WAL files successfully archived since statistics were reset.
+  - name: last_archived_wal
+    description: Name of the most recently archived WAL file.
+  - name: last_archived_time
+    description: Time of the most recent successful archive.
+  - name: failed_count
+    description: Failed archive attempts since statistics were reset.
+  - name: last_failed_wal
+    description: Name of the WAL file involved in the most recent failure.
+  - name: last_failed_time
+    description: Time of the most recent failed archive attempt.
+  - name: stats_reset
+    description: Time at which archiver statistics were last reset.
 sql:
   - requires:
       postgresql: "14"
     statement: |
-      SELECT archived_count
+      SELECT pg_catalog.current_setting('archive_mode') AS archive_mode
+           , archived_count
            , last_archived_wal
            , last_archived_time
            , failed_count

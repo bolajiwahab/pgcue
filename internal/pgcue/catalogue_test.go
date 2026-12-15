@@ -18,7 +18,7 @@ import (
 // testedPostgreSQLVersions are the PostgreSQL versions in the CI test matrix.
 var testedPostgreSQLVersions = []int{14, 15, 16, 17, 18}
 
-var requiredValues = map[string]string{"schema": "public", "table": "pgcue_check"}
+var requiredValues = map[string]string{"schema": "public", "table": "pgcue_check", "index": "pgcue_check_pkey"}
 
 // TestEverySQLVariantRunsInCI fails when a variant would never be selected on a tested
 // PostgreSQL version, so TestCatalogueOnPostgreSQL would never run it.
@@ -131,7 +131,8 @@ func catalogueSession(t *testing.T, extensions map[string]string) *Session {
 	setup := testutil.CreatePostgresDatabase(t)
 	statements := []string{
 		"CREATE SCHEMA monitoring",
-		"CREATE TABLE public.pgcue_check (id bigint PRIMARY KEY, value text)",
+		"CREATE TABLE public.pgcue_check (id bigint PRIMARY KEY, value text) PARTITION BY RANGE (id)",
+		"CREATE TABLE public.pgcue_partition PARTITION OF public.pgcue_check FOR VALUES FROM (0) TO (100)",
 	}
 	for _, name := range slices.Sorted(maps.Keys(extensions)) {
 		statement := "CREATE EXTENSION " + pgx.Identifier{name}.Sanitize() + " WITH SCHEMA monitoring"
@@ -162,8 +163,12 @@ func runCheck(t *testing.T, session *Session, check catalogue.Check) {
 	arguments, err := catalogue.ResolveParameters(check.Parameters, supplied)
 	require.NoError(t, err)
 	require.NoError(t, session.Execute(t.Context(), check, arguments, func(result postgres.Result) error {
-		require.ElementsMatch(t, slices.Collect(maps.Keys(check.Columns)), result.Columns,
-			"returned columns must match the documented columns")
+		documented := make([]string, 0, len(check.Columns))
+		for _, column := range check.Columns {
+			documented = append(documented, column.Name)
+		}
+		require.Equal(t, documented, result.Columns,
+			"returned columns must match the documented order")
 		return result.Rows(func([]any) error { return nil })
 	}))
 }

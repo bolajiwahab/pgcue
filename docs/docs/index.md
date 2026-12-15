@@ -20,9 +20,9 @@
 
 ```console
 $ pgcue run storage.database_size --database orders
-database_name  size
-─────────────  ─────
-orders         12 GB
+database_name  size   size_bytes
+─────────────  ─────  ───────────
+orders         12 GB  12884901888
 ```
 
 ## Features

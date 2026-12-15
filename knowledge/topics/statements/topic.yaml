@@ -9,5 +9,6 @@ overview: |-
 key_concepts:
   - Statement statistics are cumulative from their reset time.
   - A high total time can come from frequent calls or individually slow calls.
+  - A few slow calls can raise the average. Standard deviation shows how much execution times vary across calls.
   - Normalized query text replaces literal values and may represent many executions.
   - Statistics complement application traces rather than replacing them.

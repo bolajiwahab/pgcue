@@ -1,0 +1,65 @@
+---
+name: Connection capacity
+description: Shows how many PostgreSQL connection slots are available to applications.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Applications cannot obtain a database connection.
+  inspect:
+    - If few slots are available, check which applications and roles hold the most connections.
+    - >-
+      If many slots are available, check the application connection pool size
+      and any role or database connection limits.
+  related:
+    - activity.connections
+columns:
+  - name: connections
+    description: Open client connections across all databases in the cluster.
+  - name: max_connections
+    description: Configured limit for concurrent client connections.
+  - name: reserved_slots
+    description: Connection slots reserved for superusers and roles with reserved-slot access.
+  - name: available_connections
+    description: Slots still available to roles without reserved-slot access.
+  - name: available_percent
+    description: Percentage of non-reserved slots still available.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH usage AS (
+          SELECT CASE WHEN pg_catalog.pg_has_role('pg_read_all_stats', 'USAGE')
+                   THEN pg_catalog.count(*)
+                 END AS connections
+               , pg_catalog.current_setting('max_connections')::integer AS max_connections
+               , pg_catalog.current_setting('superuser_reserved_connections')::integer
+                 + COALESCE(pg_catalog.current_setting('reserved_connections', true)::integer, 0) AS reserved_slots
+            FROM pg_catalog.pg_stat_activity
+           WHERE backend_type = 'client backend'
+      )
+      , capacity AS (
+          SELECT connections
+               , max_connections
+               , reserved_slots
+               , max_connections - reserved_slots AS application_slots
+            FROM usage
+      )
+      , availability AS (
+          SELECT connections
+               , max_connections
+               , reserved_slots
+               , application_slots
+               , CASE WHEN connections IS NOT NULL
+                   THEN GREATEST(application_slots - connections, 0)
+                 END AS available_connections
+            FROM capacity
+      )
+      SELECT connections
+           , max_connections
+           , reserved_slots
+           , available_connections
+           , pg_catalog.round(
+                 100.0 * available_connections / application_slots, 1
+             )::double precision AS available_percent
+        FROM availability;

@@ -27,11 +27,15 @@ pgcue never writes to the database. Its session sets:
 
 ## Privileges
 
-Any role that can connect can run checks. Without membership of `pg_monitor`, PostgreSQL hides other sessions' queries and some monitoring details, and `doctor` warns that results may be incomplete:
+Some checks may return incomplete results or fail with a permission error when monitoring privileges are limited. Grant `pg_monitor` to the role that runs pgcue.
 
 ```sql
 GRANT pg_monitor TO monitor;
 ```
+
+For `storage.database_size` and `storage.largest_databases`, the role needs `CONNECT` on each measured database or the privileges of `pg_read_all_stats`.
+
+For `storage.cluster_size`, `pg_read_all_stats` gives access to all tablespace sizes. `pg_monitor` includes those privileges.
 
 ## Optional extensions
 

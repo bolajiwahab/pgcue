@@ -4,15 +4,18 @@
 
 Every check that ships with pgcue, by topic.
 
+
 ## Database activity { #activity }
 
-Connections, sessions, transactions, and backend activity.
+Connections, sessions, transactions, and backend activities.
 
 | Check | What it does |
 | --- | --- |
-| [`activity.connections`](activity/connections.md) | Summarizes current connections by database, user, application, client, and state. |
-| [`activity.idle_transactions`](activity/idle_transactions.md) | Shows sessions left idle inside a transaction beyond a specified duration. |
-| [`activity.long_transactions`](activity/long_transactions.md) | Shows transactions running longer than a specified duration. |
+| [`activity.connection_capacity`](activity/connection_capacity.md) | Shows how many PostgreSQL connection slots are available to applications. |
+| [`activity.connections`](activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
+| [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
+| [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
+| [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
 
 ## Statements { #statements }
 
@@ -20,19 +23,24 @@ Statement workload and query performance.
 
 | Check | What it does |
 | --- | --- |
-| [`statements.top`](statements/top.md) | Shows statements with the highest mean execution time. |
+| [`statements.top`](statements/top.md) | Ranks statements by average execution time in the selected database. |
 
 ## Storage { #storage }
 
-Cluster, database, table, and index sizes.
+Cluster, tablespace, database, table, index, and write-ahead log sizes.
 
 | Check | What it does |
 | --- | --- |
-| [`storage.cluster_size`](storage/cluster_size.md) | Shows the on-disk size of the postgres cluster. |
-| [`storage.database_size`](storage/database_size.md) | Shows the on-disk size of databases in the PostgreSQL cluster. |
-| [`storage.largest_indexes`](storage/largest_indexes.md) | Selects user indexes by estimated pages, then reports their on-disk sizes. |
-| [`storage.largest_tables`](storage/largest_tables.md) | Selects user tables by estimated heap pages, then reports their total relation sizes. |
-| [`storage.table_size`](storage/table_size.md) | Shows the table, index, and total size of a PostgreSQL table. |
+| [`storage.cluster_size`](storage/cluster_size.md) | Shows the combined size of all tablespaces, which is the data the cluster stores. |
+| [`storage.database_size`](storage/database_size.md) | Ranks databases by on-disk size or shows the size of one database. |
+| [`storage.index_size`](storage/index_size.md) | Shows the on-disk size of a named index, including its leaf indexes if it is partitioned. |
+| [`storage.largest_databases`](storage/largest_databases.md) | Ranks the largest databases on the server by on-disk size. |
+| [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes by on-disk size, combining leaf indexes under their parent index. |
+| [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables and materialized views by on-disk size, combining partitions under their parent table. |
+| [`storage.largest_tablespaces`](storage/largest_tablespaces.md) | Ranks the largest tablespaces in the cluster by on-disk size. |
+| [`storage.table_size`](storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
+| [`storage.tablespace_size`](storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
+| [`storage.wal_size`](storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
 
 ## WAL { #wal }
 
@@ -40,5 +48,5 @@ Write-ahead log generation, archiving, and checkpoints.
 
 | Check | What it does |
 | --- | --- |
-| [`wal.archiver`](wal/archiver.md) | Shows successful and failed write-ahead log archive operations. |
-| [`wal.statistics`](wal/statistics.md) | Shows cumulative write-ahead log generation and write statistics. |
+| [`wal.archiver`](wal/archiver.md) | Shows whether WAL archiving is enabled and when it last succeeded or failed. |
+| [`wal.statistics`](wal/statistics.md) | Shows how much write-ahead log the server has generated since the last statistics reset. |

@@ -2,6 +2,8 @@
 
 A check's ID is its topic and name, such as `storage.database_size`. Find one in [Checks](checks/index.md), or with `pgcue list` and `pgcue find`.
 
+After reviewing a check's results, use **Related checks** to choose a follow-up based on what you found.
+
 ## Parameters
 
 Set parameters after the check ID:
@@ -22,7 +24,7 @@ $ pgcue run storage.database_size --database orders --output json
 ```
 
 ```json
-{"captured_at":"2026-11-22T00:35:04+01:00","check":"storage.database_size","status":"succeeded","columns":["database_name","size"],"rows":[{"database_name":"orders","size":"12 GB"}]}
+{"captured_at":"2026-11-22T00:35:04+01:00","check":"storage.database_size","status":"succeeded","columns":["database_name","size","size_bytes"],"rows":[{"database_name":"orders","size":"12 GB","size_bytes":12884901888}]}
 ```
 
 `status` is `succeeded`, `failed` or `unavailable`. A succeeded check has `columns` and `rows`, and any other has an `error`. Use the [exit status](cli-reference.md#exit-status) to detect failures.

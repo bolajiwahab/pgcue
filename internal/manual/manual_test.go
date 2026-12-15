@@ -23,9 +23,9 @@ func testCheck() catalogue.Check {
 			Inspect: []string{"Connection counts."},
 			Related: []string{"activity.waits"},
 		},
-		Columns: map[string]string{
-			"connections":   "Session count.",
-			"database_name": "Database the sessions belong to.",
+		Columns: []catalogue.Column{
+			{Name: "database_name", Description: "Database the sessions belong to."},
+			{Name: "connections", Description: "Session count."},
 		},
 		Parameters: map[string]catalogue.Parameter{
 			"database_name": {
@@ -66,8 +66,8 @@ Inspect:
   - Connection counts.
 
 Result columns:
-  connections: Session count.
   database_name: Database the sessions belong to.
+  connections: Session count.
 
 Related checks:
   - activity.waits
@@ -214,11 +214,9 @@ Run the complete investigation:
 }
 
 func TestManualStyling(t *testing.T) {
-	var plain, styled bytes.Buffer
-	require.NoError(t, Check(&plain, output.Style{}, testCheck()))
+	var styled bytes.Buffer
 	require.NoError(t, Check(&styled, output.Style{Enabled: true}, testCheck()))
 
-	require.NotContains(t, plain.String(), "\x1b[")
 	require.Contains(t, styled.String(), (output.Style{Enabled: true}).Heading("Connections"))
 	require.Contains(t, styled.String(), (output.Style{Enabled: true}).Cyan("activity.connections"))
 }

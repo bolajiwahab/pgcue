@@ -12,13 +12,14 @@ import (
 
 func TestDescribeRendersCheck(t *testing.T) {
 	app, out, _ := testApp(t, "")
-	require.NoError(t, app.Run(t.Context(), []string{"describe", "storage.table_size"}))
+	require.NoError(t, app.Run(t.Context(), []string{"describe", "storage.index_size"}))
 
-	check, ok := app.catalogue.GetCheck("storage.table_size")
+	check, ok := app.catalogue.GetCheck("storage.index_size")
 	require.True(t, ok)
 	var want bytes.Buffer
 	require.NoError(t, manual.Check(&want, app.Style, check))
 	require.Equal(t, want.String(), out.String())
+	require.Contains(t, out.String(), "pgcue run storage.index_size --schema <schema> --index <index>\n")
 }
 
 func TestDescribeRendersInvestigation(t *testing.T) {

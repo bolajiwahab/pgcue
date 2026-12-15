@@ -1,6 +1,6 @@
 ---
 name: Long-running transactions
-description: Shows transactions running longer than a specified duration.
+description: Ranks open transactions by how long they have been open.
 requires_monitor: true
 result: current
 guidance:
@@ -8,22 +8,34 @@ guidance:
     - Database-backed requests are slow or timing out.
     - Vacuum cannot remove old row versions.
   inspect:
-    - Transactions with unusually old xact_start values.
-    - Sessions that are idle in transaction or may be retaining locks.
+    - Applications or users with the oldest open transactions.
+    - Whether the session is active or idle in the transaction.
   related:
+    - activity.idle_transactions
 columns:
-  datname: Database to which the session is connected.
-  duration: Time elapsed since the transaction began.
-  pid: PostgreSQL backend process ID.
-  query: Most recently observed statement in the session.
-  state: Current backend state.
-  usename: Connected PostgreSQL role.
-  xact_start: Time at which the current transaction began.
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: database_name
+    description: Database to which the session is connected.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: transaction_started_at
+    description: Time at which the current transaction began.
+  - name: transaction_age
+    description: Time elapsed since the transaction began.
+  - name: transaction_age_ms
+    description: Time elapsed since the transaction began in milliseconds.
+  - name: state
+    description: Current session state.
+  - name: query
+    description: Most recently observed statement in the session.
 parameters:
   minimum_duration:
     type: duration
     default: 5m
-    description: Minimum transaction duration.
+    description: Minimum time the transaction must have been open.
   limit:
     type: integer
     minimum: 1
@@ -34,10 +46,16 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      SELECT pid, usename, datname, xact_start, pg_catalog.now() - xact_start AS duration, state, query
-      FROM pg_catalog.pg_stat_activity
-      WHERE xact_start IS NOT NULL
-        AND pid <> pg_catalog.pg_backend_pid()
-        AND pg_catalog.now() - xact_start >= @minimum_duration::interval
-      ORDER BY xact_start, pid
+      SELECT pid
+           , datname AS database_name
+           , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
+           , usename AS user_name
+           , xact_start AS transaction_started_at
+           , pg_catalog.statement_timestamp() - xact_start AS transaction_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - xact_start)) * 1000)::bigint AS transaction_age_ms
+           , state
+           , query
+        FROM pg_catalog.pg_stat_activity
+       WHERE pg_catalog.statement_timestamp() - xact_start >= @minimum_duration::interval
+       ORDER BY transaction_age_ms DESC
        LIMIT @limit;

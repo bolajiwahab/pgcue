@@ -1,23 +1,48 @@
 ---
+# yamllint disable rule:line-length
 name: Table size
-description: Shows the table, index, and total size of a PostgreSQL table.
+description: >-
+  Breaks down heap, TOAST, and index storage for a named table, partition, or materialized
+  view. For a partitioned table, it totals the leaf partitions.
 result: snapshot
 guidance:
   use_when:
-    - Investigating the storage footprint of a known table.
-    - Comparing table data size with its index size.
+    - You want to see whether a table's heap, TOAST, or index storage dominates its total size.
   inspect:
-    - Index storage that is unexpectedly large relative to table data.
-    - Size changes between observations.
+    - Which of heap_bytes, toast_bytes, and indexes_bytes accounts for most of total_bytes.
+    - A large toast_bytes, which means wide column values are stored out of line.
   related:
     - storage.largest_tables
+    - storage.largest_indexes
 columns:
-  indexes_size: Human-readable combined size of the table's indexes.
-  schema_name: Schema containing the table.
-  table_name: Table represented by the row.
-  table_size: Human-readable size of the table's main fork.
-  total_bytes: Total table, index, and TOAST size in bytes.
-  total_size: Human-readable total table, index, and TOAST size.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table represented by the row.
+  - name: total_size
+    description: Human-readable total of heap, TOAST, and index storage.
+  - name: total_bytes
+    description: Total storage in bytes. Equals heap_bytes plus toast_bytes plus indexes_bytes.
+  - name: heap_size
+    description: Human-readable size of the heap, where the table's ordinary row data is stored.
+  - name: heap_bytes
+    description: >-
+      Size in bytes of the heap, where the table's ordinary row data is stored. Excludes TOAST
+      and indexes, and includes the free space map and visibility map.
+  - name: toast_size
+    description: >-
+      Human-readable size of TOAST storage, which holds column values too large to keep in the
+      row itself.
+  - name: toast_bytes
+    description: >-
+      Size in bytes of TOAST storage, which holds column values too large to keep in the row
+      itself, including the TOAST table's own index. Zero when the table has no TOAST table.
+  - name: indexes_size
+    description: Human-readable combined size of the indexes on the table itself.
+  - name: indexes_bytes
+    description: >-
+      Combined size in bytes of the indexes on the table itself. The TOAST table's index is
+      counted in toast_bytes, not here.
 parameters:
   schema:
     type: string
@@ -31,16 +56,58 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      WITH sizes AS MATERIALIZED (
-          SELECT pg_catalog.pg_total_relation_size(relation) AS total_bytes,
-                 pg_catalog.pg_relation_size(relation) AS table_bytes,
-                 pg_catalog.pg_indexes_size(relation) AS index_bytes
-          FROM (
-              SELECT pg_catalog.format('%I.%I', @schema::text, @table::text)::pg_catalog.regclass AS relation
-          ) AS target
+      WITH tables AS (
+          SELECT c.oid
+               , c.relkind
+               , n.nspname AS schema_name
+               , c.relname AS table_name
+            FROM pg_catalog.pg_namespace AS n
+            JOIN pg_catalog.pg_class AS c
+              ON c.relnamespace = n.oid
+           WHERE c.relkind IN ('r', 'm', 'p')
+             AND n.nspname = @schema::text
+             AND c.relname = @table::text
       )
-      SELECT @schema::text AS schema_name, @table::text AS table_name,
-             total_bytes, pg_catalog.pg_size_pretty(total_bytes) AS total_size,
-             pg_catalog.pg_size_pretty(table_bytes) AS table_size,
-             pg_catalog.pg_size_pretty(index_bytes) AS indexes_size
-      FROM sizes;
+      , relations_to_measure AS (
+          SELECT t.schema_name
+               , t.table_name
+               , t.oid AS relation_oid
+            FROM tables AS t
+           WHERE t.relkind != 'p'
+
+          UNION ALL
+
+          SELECT t.schema_name
+               , t.table_name
+               , tree.relid AS relation_oid
+            FROM tables AS t
+            LEFT JOIN pg_catalog.pg_partition_tree(t.oid) AS tree
+              ON tree.isleaf
+           WHERE t.relkind = 'p'
+      )
+      , sizes AS (
+          SELECT r.schema_name
+               , r.table_name
+               , COALESCE(pg_catalog.sum(pg_catalog.pg_total_relation_size(r.relation_oid)), 0)::bigint AS total_bytes
+               , COALESCE(pg_catalog.sum(pg_catalog.pg_table_size(r.relation_oid)
+                   - COALESCE(pg_catalog.pg_total_relation_size(NULLIF(c.reltoastrelid, 0)), 0)), 0)::bigint AS heap_bytes
+               , COALESCE(pg_catalog.sum(
+                   COALESCE(pg_catalog.pg_total_relation_size(NULLIF(c.reltoastrelid, 0)), 0)), 0)::bigint AS toast_bytes
+               , COALESCE(pg_catalog.sum(pg_catalog.pg_indexes_size(r.relation_oid)), 0)::bigint AS indexes_bytes
+            FROM relations_to_measure AS r
+            LEFT JOIN pg_catalog.pg_class AS c
+              ON c.oid = r.relation_oid
+           GROUP BY r.schema_name
+                  , r.table_name
+      )
+      SELECT schema_name
+           , table_name
+           , pg_catalog.pg_size_pretty(total_bytes) AS total_size
+           , total_bytes
+           , pg_catalog.pg_size_pretty(heap_bytes) AS heap_size
+           , heap_bytes
+           , pg_catalog.pg_size_pretty(toast_bytes) AS toast_size
+           , toast_bytes
+           , pg_catalog.pg_size_pretty(indexes_bytes) AS indexes_size
+           , indexes_bytes
+        FROM sizes;

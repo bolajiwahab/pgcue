@@ -23,7 +23,7 @@ result: current
 guidance:
   use_when: [Requests are slow.]
   inspect: [Connection counts.]
-columns: {count: Session count.}
+columns: [{name: count, description: Session count.}]
 sql:
   - requires: {postgresql: '14'}
     statement: SELECT 1 AS count

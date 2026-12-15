@@ -1,0 +1,48 @@
+---
+name: Largest tablespaces
+description: Ranks the largest tablespaces in the cluster by on-disk size.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - Cluster storage is growing and you want to find which tablespace accounts for it.
+  inspect:
+    - Tablespaces that hold most of the cluster's data.
+    - The location, which shows whether a tablespace sits outside the data directory.
+  related:
+    - storage.cluster_size
+    - storage.tablespace_size
+    - storage.largest_databases
+columns:
+  - name: tablespace_name
+    description: Tablespace represented by the row.
+  - name: location
+    description: >-
+      Directory the tablespace is stored in. The built-in pg_default and pg_global tablespaces
+      live in the data directory and report it here.
+  - name: size
+    description: Human-readable on-disk tablespace size.
+  - name: size_bytes
+    description: On-disk tablespace size in bytes.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of tablespaces to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT spcname AS tablespace_name
+           , COALESCE(
+                 NULLIF(pg_catalog.pg_tablespace_location(oid), '')
+               , pg_catalog.current_setting('data_directory')
+             ) AS location
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_tablespace_size(oid)) AS size
+           , pg_catalog.pg_tablespace_size(oid) AS size_bytes
+        FROM pg_catalog.pg_tablespace
+       ORDER BY size_bytes DESC NULLS LAST
+              , tablespace_name
+       LIMIT @limit;

@@ -1,23 +1,31 @@
 ---
 name: Cluster size
-description: Shows the on-disk size of the postgres cluster.
+description: Shows the combined size of all tablespaces, which is the data the cluster stores.
+requires_monitor: true
 result: snapshot
 guidance:
   use_when:
-    - PostgreSQL storage usage is growing.
-    - Establishing the total database footprint before investigating further.
+    - You want to track how much data the cluster stores across all of its tablespaces.
   inspect:
-    - The current cluster size and its change between snapshots.
+    - Changes in the total tablespace size between snapshots.
   related:
-    - storage.database_size
-    - storage.largest_tables
+    - storage.wal_size
+    - storage.largest_tablespaces
+    - storage.largest_databases
 columns:
-  cluster_name: Configured PostgreSQL cluster name, or UNSET.
-  total_cluster_size: Human-readable sum of all tablespace sizes.
+  - name: cluster_name
+    description: Configured PostgreSQL cluster name, or UNSET.
+  - name: total_cluster_size
+    description: Human-readable sum of all tablespace sizes, including shared system objects.
+  - name: total_cluster_size_bytes
+    description: >-
+      Combined size of all tablespaces in bytes. Covers data only, so WAL, server logs, and
+      other non-data files in the data directory are excluded.
 sql:
   - requires:
       postgresql: "14"
     statement: |
       SELECT COALESCE(NULLIF(pg_catalog.current_setting('cluster_name'), ''), 'UNSET') AS cluster_name
            , pg_catalog.pg_size_pretty(pg_catalog.sum(pg_catalog.pg_tablespace_size(oid))) AS total_cluster_size
+           , pg_catalog.sum(pg_catalog.pg_tablespace_size(oid))::bigint AS total_cluster_size_bytes
         FROM pg_catalog.pg_tablespace;

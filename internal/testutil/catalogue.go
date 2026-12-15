@@ -23,7 +23,7 @@ func ExampleCatalogue(t *testing.T) *catalogue.Catalogue {
 				UseWhen: []string{"Investigate database activity."},
 				Inspect: []string{"Review the diagnostic result."},
 			},
-			Columns: map[string]string{"value": "Diagnostic result value."},
+			Columns: []catalogue.Column{{Name: "value", Description: "Diagnostic result value."}},
 			SQL: []catalogue.SQLVariant{{
 				Requires: map[string]catalogue.Version{"postgresql": "14"}, Statement: "SELECT @name::text",
 			}},
@@ -45,7 +45,7 @@ func InvestigationCatalogue(t *testing.T) *catalogue.Catalogue {
 		Guidance: catalogue.Guidance{
 			UseWhen: []string{"Application requests are slow."}, Inspect: []string{"Long durations."},
 		},
-		Columns: map[string]string{"value": "Demonstration result."},
+		Columns: []catalogue.Column{{Name: "value", Description: "Demonstration result."}},
 		Result:  catalogue.CurrentResult,
 		SQL: []catalogue.SQLVariant{
 			{Requires: map[string]catalogue.Version{"postgresql": "14"}, Statement: "SELECT 1"},

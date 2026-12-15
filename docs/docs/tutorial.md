@@ -110,28 +110,35 @@ The missing extension affects `statements.top`. The connection and transaction c
 
 ## Investigate
 
-`connection-exhaustion` walks through three checks to see how connections are being used:
+`connection-exhaustion` starts with server-wide connection capacity, then shows who is using connections:
 
 ```console
 $ pgcue investigate connection-exhaustion
 Connection exhaustion
 
-Step 1 of 3: Connections by application and state
-Check: activity.connections
+Step 1 of 4: Connection capacity
+Check: activity.connection_capacity
 
-See how current connections are distributed by application, user, and state.
+See how many connection slots are still available to applications.
 Run this check? [r]un, [d]escribe, [s]kip, [b]ack, [q]uit (r):
 ```
 
 Press Enter to run each step and accept its default parameters. Look at these results in order:
 
-1. `activity.connections` groups sessions by database, user, application, client address, and state. A large group of `idle in transaction` sessions for `checkout-worker` points to connections held by open transactions.
-2. `activity.idle_transactions` lists individual sessions that are idle inside a transaction. The default threshold is five minutes since the transaction started.
-3. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
+1. `activity.connection_capacity` shows how many slots are free after accounting for reserved slots. If plenty are available, check the application pool or the connection limits for its role and database.
+2. `activity.connections` ranks applications and database roles by client connections. A high `idle_in_transaction` count for `checkout-worker` points to connections held by open transactions.
+3. `activity.idle_transactions` lists sessions that have been idle inside a transaction for at least five minutes by default.
+4. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
+
+If one application holds many connections, check whether they come mostly from one client address.
+
+```console
+$ pgcue run activity.connections_by_client --application-name checkout-worker
+```
 
 ## Inspect idle transactions
 
-If you see idle transactions in the first step but the second step returns no rows, try a lower threshold:
+If the connection breakdown shows idle transactions and `activity.idle_transactions` returns no rows, try a lower threshold:
 
 ```console
 $ pgcue run activity.idle_transactions --minimum-duration 30s

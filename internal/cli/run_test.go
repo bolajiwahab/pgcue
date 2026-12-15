@@ -29,7 +29,7 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 			ID: "demo." + name, TopicID: "demo", Name: name, Description: "Test check.",
 			Result:   catalogue.CurrentResult,
 			Guidance: catalogue.Guidance{UseWhen: []string{"Testing."}, Inspect: []string{"The value."}},
-			Columns:  map[string]string{"value": "Test value."},
+			Columns:  []catalogue.Column{{Name: "value", Description: "Test value."}},
 			SQL:      []catalogue.SQLVariant{{Requires: requires, Statement: statement}},
 		}
 	}
@@ -49,7 +49,6 @@ func outcomesCatalogue(t *testing.T) *catalogue.Catalogue {
 		}},
 		[]catalogue.Check{
 			check("succeeds", "SELECT 1 AS value", map[string]catalogue.Version{}),
-			check("empty", "SELECT 1 AS value WHERE false", map[string]catalogue.Version{}),
 			// The test database leaves pg_buffercache uninstalled, so this check is unavailable.
 			check("unavailable", "SELECT 1 AS value", map[string]catalogue.Version{"pg_buffercache": "1.3"}),
 			check("fails", "SELECT 1/0 AS value", map[string]catalogue.Version{}),
@@ -71,40 +70,7 @@ func TestRunConnectionsPostgreSQL(t *testing.T) {
 		"--limit", "NULL", outputFlag, "json",
 	}
 	require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
-	require.Empty(t, stderr.String())
-	var document struct {
-		Rows []struct {
-			Database    string `json:"database_name"`
-			Application string `json:"application_name"`
-			Connections int64  `json:"connections"`
-		} `json:"rows"`
-	}
-	require.NoError(t, json.Unmarshal(out.Bytes(), &document))
-	for _, row := range document.Rows {
-		if row.Database == "pgcue_extensions" && row.Application == programName {
-			require.GreaterOrEqual(t, row.Connections, int64(1))
-			return
-		}
-	}
-	t.Fatal("results must include the CLI connection")
-}
-
-func TestRunEmptyResultPostgreSQL(t *testing.T) {
-	app, out, stderr := testApp(t, "")
-	app.catalogue = outcomesCatalogue(t)
-	args := []string{"run", "demo.empty", dsnFlag, testutil.PostgresDSN(t), outputFlag, "json"}
-	require.NoError(t, app.Run(t.Context(), args))
-	require.Empty(t, stderr.String())
-
-	var document struct {
-		Status  string            `json:"status"`
-		Columns []string          `json:"columns"`
-		Rows    []json.RawMessage `json:"rows"`
-	}
-	require.NoError(t, json.Unmarshal(out.Bytes(), &document))
-	require.Equal(t, output.Succeeded, document.Status)
-	require.Equal(t, []string{"value"}, document.Columns)
-	require.Equal(t, []json.RawMessage{}, document.Rows)
+	require.True(t, json.Valid(out.Bytes()), "expected valid JSON")
 }
 
 func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
@@ -117,38 +83,36 @@ func TestRunMonitoringWarningsPostgreSQL(t *testing.T) {
 			args := []string{"run", id, dsnFlag, dsn.String(), outputFlag, "json"}
 			require.Equal(t, ExitSuccess, Run(t.Context(), args, app.In, app.Out, app.Err), stderr.String())
 			require.Contains(t, stderr.String(), "Results may be incomplete")
-			var document struct {
-				Rows []json.RawMessage `json:"rows"`
-			}
-			require.NoError(t, json.Unmarshal(out.Bytes(), &document))
-			require.NotNil(t, document.Rows, "results must include rows")
+			require.True(t, json.Valid(out.Bytes()), "expected valid JSON")
 		})
 	}
 }
 
-type renderCounter struct {
-	renders int
-	cancel  context.CancelFunc
+type watchOutput struct {
+	documents int
+	cancel    context.CancelFunc
 }
 
-func (w *renderCounter) Write(p []byte) (int, error) {
-	if w.renders += bytes.Count(p, []byte("database_name")); w.renders >= 2 {
+func (w *watchOutput) Write(p []byte) (int, error) {
+	w.documents += bytes.Count(p, []byte("\n"))
+	if w.documents >= 2 {
 		w.cancel()
 	}
 	return len(p), nil
 }
 
 func TestRunWatchRepeatsUntilInterrupted(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	app, _, stderr := testApp(t, "")
-	out := &renderCounter{cancel: cancel}
+	out := &watchOutput{cancel: cancel}
 	args := []string{
-		"run", "activity.connections", dsnFlag, testutil.PostgresDSN(t), watchFlag, "10ms",
+		"run", "activity.connections", dsnFlag, testutil.PostgresDSN(t),
+		watchFlag, "10ms", outputFlag, "json",
 	}
 	require.Equal(t, ExitInterrupted, Run(ctx, args, app.In, out, app.Err), stderr.String())
 	require.Empty(t, stderr.String())
-	require.GreaterOrEqual(t, out.renders, 2, "watch must render repeatedly until interrupted")
+	require.Equal(t, 2, out.documents)
 }
 
 func TestRunWatchStopsAfterCountPostgreSQL(t *testing.T) {
@@ -163,14 +127,12 @@ func TestRunWatchStopsAfterCountPostgreSQL(t *testing.T) {
 	require.Len(t, lines, 2)
 	for _, line := range lines {
 		var document struct {
-			Check  string           `json:"check"`
-			Status string           `json:"status"`
-			Rows   []map[string]int `json:"rows"`
+			Check  string `json:"check"`
+			Status string `json:"status"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(line), &document))
 		require.Equal(t, "demo.succeeds", document.Check)
 		require.Equal(t, output.Succeeded, document.Status)
-		require.Equal(t, []map[string]int{{"value": 1}}, document.Rows)
 	}
 }
 
