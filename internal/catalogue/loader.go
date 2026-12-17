@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -43,7 +44,7 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 			return fmt.Errorf("read knowledge catalogue at %q: %w", filename, err)
 		}
 
-		return documents.add(filename, content)
+		return documents.add(knowledgeFS, filename, content)
 	})
 	if err != nil {
 		return nil, err
@@ -51,7 +52,7 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 	return NewCatalogue(documents.topics, documents.checks, documents.investigations)
 }
 
-func (documents *catalogueDocuments) add(filename string, content []byte) error {
+func (documents *catalogueDocuments) add(knowledgeFS fs.FS, filename string, content []byte) error {
 	parts := strings.Split(filename, "/")
 	switch {
 	case len(parts) == 2 && parts[0] == "investigations":
@@ -61,7 +62,7 @@ func (documents *catalogueDocuments) add(filename string, content []byte) error 
 		}
 		documents.investigations = append(documents.investigations, investigation)
 	case len(parts) == 4 && parts[0] == "topics" && parts[2] == "checks":
-		check, err := parseCheck(filename, parts[1], strings.TrimSuffix(parts[3], ".yaml"), content)
+		check, err := parseCheck(knowledgeFS, filename, parts[1], strings.TrimSuffix(parts[3], ".yaml"), content)
 		if err != nil {
 			return err
 		}
@@ -127,10 +128,41 @@ func parseInvestigation(filename, investigationID string, content []byte) (Inves
 	return investigation, nil
 }
 
-func parseCheck(filename, topicID, checkID string, content []byte) (Check, error) {
+func parseCheck(knowledgeFS fs.FS, filename, topicID, checkID string, content []byte) (Check, error) {
 	check := Check{ID: topicID + "." + checkID, TopicID: topicID}
 	if err := decodeYAML(filename, content, &check); err != nil {
 		return Check{}, err
 	}
+	for index := range check.SQL {
+		variant := &check.SQL[index]
+		if variant.WithFile == "" {
+			continue
+		}
+		if err := prependWithFile(knowledgeFS, topicID, variant); err != nil {
+			return Check{}, fmt.Errorf("parse %q: SQL variant %d: %w", filename, index+1, err)
+		}
+	}
 	return check, nil
+}
+
+func prependWithFile(knowledgeFS fs.FS, topicID string, variant *SQLVariant) error {
+	name := variant.WithFile
+	if path.Base(name) != name || path.Ext(name) != ".sql" {
+		return fmt.Errorf("with_file %q must name a .sql file in the topic directory", name)
+	}
+	if blank(variant.Statement) {
+		return errors.New("statement is required")
+	}
+	filename := path.Join("topics", topicID, name)
+	content, err := fs.ReadFile(knowledgeFS, filename)
+	if err != nil {
+		return fmt.Errorf("read with_file %q: %w", filename, err)
+	}
+	prefix := strings.TrimSpace(string(content))
+	if prefix == "" {
+		return fmt.Errorf("with_file %q is empty", filename)
+	}
+	variant.Statement = prefix + "\n" + variant.Statement
+	variant.WithFile = ""
+	return nil
 }

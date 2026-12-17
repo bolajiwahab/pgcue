@@ -104,7 +104,7 @@ sql:
 
 When a catalog view changes between PostgreSQL or extension versions, add SQL variants that return the same columns in the same order. pgcue runs the most specific variant the server satisfies. [`statements.top`](checks/statements/top.md) has variants for different versions of `pg_stat_statements`.
 
-Write each variant as a complete SQL statement. `make test-integration` runs the variants selected by the PostgreSQL and extension versions in the test environment.
+Write each variant as a complete SQL statement. To reuse a `WITH` clause, set `with_file` to a `.sql` filename in the topic directory. The loader prepends the file to `statement` before validating the complete query. `make test-integration` runs the variants selected by the PostgreSQL and extension versions in the test environment.
 
 ### Validate
 

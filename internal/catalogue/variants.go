@@ -23,6 +23,7 @@ var errNoCompatibleSQL = errors.New("no compatible SQL variant")
 // SQLVariant is SQL with dependency requirements.
 type SQLVariant struct {
 	Requires  map[string]Version `yaml:"requires"`
+	WithFile  string             `yaml:"with_file,omitempty"`
 	Statement string             `yaml:"statement"`
 }
 

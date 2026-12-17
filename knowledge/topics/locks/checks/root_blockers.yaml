@@ -1,0 +1,189 @@
+---
+name: Root blockers
+description: Ranks likely root blockers by the number of sessions waiting behind them.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Application calls are timing out and you need to identify the blockers affecting the most sessions.
+    - A migration or DDL statement is not completing and traffic is backing up behind it.
+  inspect:
+    - >-
+      The roots affecting the most sessions. Use locks.blocking_tree to see the intermediate requests
+      and verify the dependencies before acting on a root.
+    - >-
+      blocked_applications, which names the callers that are stuck, and blocked_sessions, which
+      counts them.
+    - >-
+      state_age on a root that is idle in a transaction. It shows how long the session has been idle
+      with the transaction still open.
+    - >-
+      cycle_pids, which names the sessions in the chain that are waiting on each other. They hold
+      each other up, so acting on the root alone may not clear the chain.
+  related:
+    - locks.blocking_tree
+    - locks.waits
+    - locks.queues
+    - activity.idle_transactions
+    - activity.long_transactions
+columns:
+  - name: root_pid
+    description: >-
+      Process ID of the root blocker. Zero represents a prepared transaction, and each prepared
+      transaction gets its own row, so this alone does not identify a row. Pair it with
+      root_prepared_gid.
+  - name: root_prepared_gid
+    description: Identifier of the prepared transaction at the head of the chain, when applicable.
+  - name: cycle_pids
+    description: >-
+      Sessions anywhere in this chain that are waiting on each other, including the root when it is
+      one of them. NULL when no session in the chain is in a circular wait. Where two circular waits
+      share a session the list covers both, so releasing one of these sessions does not always free
+      the others.
+  - name: blocked_sessions
+    description: >-
+      Number of sessions stuck behind this one, counting the whole chain beneath it. A session
+      waiting on more than one root is counted under each of them, so totals can overlap between
+      rows and releasing the first row may not free everything it lists.
+  - name: blocked_applications
+    description: >-
+      Distinct application names among the stuck sessions, so you can see which callers are
+      affected. Fewer entries than blocked_sessions means one caller has several calls stuck.
+  - name: chain_depth
+    description: >-
+      Furthest waiting session measured in the fewest blocking steps from this root.
+  - name: lock_targets
+    description: >-
+      Tables and indexes the stuck sessions are waiting on, resolved only in the connected database.
+      Empty when every wait is on something other than a relation.
+  - name: state
+    description: >-
+      Current state of the session, or "prepared transaction" when the blocker is a prepared
+      transaction rather than a live session.
+  - name: state_age
+    description: >-
+      Time the session has spent in its current state. For a session idle in a transaction this is
+      how long it has been holding locks without running anything. NULL for a prepared transaction,
+      which has no session state.
+  - name: state_age_ms
+    description: Time the session has spent in its current state in milliseconds.
+  - name: transaction_age
+    description: >-
+      Time the session has had a transaction open, which is how long it has been able to hold locks.
+      For a prepared transaction, the time since it was prepared.
+  - name: transaction_age_ms
+    description: Time the session has had a transaction open in milliseconds.
+  - name: database_name
+    description: Database of the blocking session or prepared transaction.
+  - name: application_name
+    description: Client-supplied application name of the blocking session.
+  - name: user_name
+    description: PostgreSQL role of the blocking session or prepared transaction owner.
+  - name: client_address
+    description: Client IP address of the blocking session. NULL for a local socket connection.
+  - name: query
+    description: >-
+      Most recently observed statement in the session. For a session idle in a transaction this
+      statement has already finished. NULL for a prepared transaction.
+  - name: blocked_pids
+    description: Process IDs of the stuck sessions, so you can confirm the impact before acting.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: null
+    description: >-
+      Maximum number of root blockers to show. Every row is a chain you may need to act on, so this
+      defaults to no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    with_file: lock_dependencies.sql
+    statement: |
+      , lock_targets AS (
+          SELECT l.root_pid
+               , l.root_vxid
+               , CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+                      WHEN e.relation IS NOT NULL THEN 'relation OID ' || e.relation
+                 END AS lock_target
+            FROM root_levels AS l
+            JOIN direct_blockers AS e
+              ON e.blocking_pid = l.pid
+             AND (l.pid <> 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
+            LEFT JOIN pg_catalog.pg_database AS d
+              ON d.oid = e.database
+            LEFT JOIN pg_catalog.pg_class AS c
+              ON c.oid = e.relation AND (e.database = 0 OR d.datname = pg_catalog.current_database())
+            LEFT JOIN pg_catalog.pg_namespace AS n
+              ON n.oid = c.relnamespace
+      )
+      , target_lists AS (
+          SELECT root_pid, root_vxid, pg_catalog.array_agg(DISTINCT lock_target ORDER BY lock_target) AS names
+            FROM lock_targets
+           WHERE lock_target IS NOT NULL
+           GROUP BY root_pid, root_vxid
+      )
+      -- Circular waits anywhere in the chain, not only at its head: a root with no incoming
+      -- link is never itself in one, so a cycle below it would otherwise go unreported.
+      , cycle_members AS (
+          SELECT l.root_pid
+               , l.root_vxid
+               , pg_catalog.array_agg(DISTINCT member ORDER BY member) AS pids
+            FROM root_levels AS l
+            JOIN cycles AS c
+              ON c.pid = l.pid
+           CROSS JOIN pg_catalog.unnest(c.members) AS u(member)
+           GROUP BY l.root_pid, l.root_vxid
+      )
+      , impact AS (
+          SELECT l.root_pid
+               , l.root_vxid
+               , pg_catalog.count(*) AS blocked_sessions
+               , pg_catalog.max(l.level) AS chain_depth
+               , pg_catalog.array_agg(l.pid ORDER BY l.pid) AS blocked_pids
+               , COALESCE(
+                   pg_catalog.array_agg(DISTINCT COALESCE(NULLIF(w.application_name, ''), 'NOT_SET')
+                                        ORDER BY COALESCE(NULLIF(w.application_name, ''), 'NOT_SET'))
+                     FILTER (WHERE w.pid IS NOT NULL)
+                 , ARRAY[]::text[]) AS blocked_applications
+            FROM root_levels AS l
+            LEFT JOIN pg_catalog.pg_stat_activity AS w
+              ON w.pid = l.pid
+           WHERE l.level > 0
+           GROUP BY l.root_pid, l.root_vxid
+      )
+      SELECT i.root_pid
+           , x.gid AS root_prepared_gid
+           , cy.pids AS cycle_pids
+           , i.blocked_sessions
+           , i.blocked_applications
+           , i.chain_depth
+           , COALESCE(t.names, ARRAY[]::text[]) AS lock_targets
+           , CASE WHEN i.root_pid = 0 THEN 'prepared transaction' ELSE r.state END AS state
+           , pg_catalog.statement_timestamp() - r.state_change AS state_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - r.state_change)) * 1000)::bigint
+             AS state_age_ms
+           , pg_catalog.statement_timestamp() - COALESCE(r.xact_start, x.prepared) AS transaction_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp()
+                                  - COALESCE(r.xact_start, x.prepared))) * 1000)::bigint
+             AS transaction_age_ms
+           , COALESCE(r.datname, x.database) AS database_name
+           , CASE WHEN r.pid IS NOT NULL
+                  THEN COALESCE(NULLIF(r.application_name, ''), 'NOT_SET')
+             END AS application_name
+           , COALESCE(r.usename, x.owner) AS user_name
+           , r.client_addr AS client_address
+           , r.query
+           , i.blocked_pids
+        FROM impact AS i
+        LEFT JOIN prepared_transactions AS x ON x.virtualtransaction = i.root_vxid
+        LEFT JOIN cycle_members AS cy
+          ON cy.root_pid = i.root_pid AND cy.root_vxid IS NOT DISTINCT FROM i.root_vxid
+        LEFT JOIN target_lists AS t ON t.root_pid = i.root_pid AND t.root_vxid IS NOT DISTINCT FROM i.root_vxid
+        LEFT JOIN pg_catalog.pg_stat_activity AS r
+          ON r.pid = i.root_pid
+       ORDER BY i.blocked_sessions DESC
+              , i.root_pid
+              , i.root_vxid
+       LIMIT @limit;

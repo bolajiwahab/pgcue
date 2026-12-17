@@ -69,6 +69,43 @@ func TestLoadCatalogueDerivesIDsFromPaths(t *testing.T) {
 	require.Equal(t, "activity", check.TopicID)
 }
 
+func TestLoadCatalogueWithFile(t *testing.T) {
+	const prefix = "WITH counted AS (SELECT 1 AS count)"
+	const statement = "SELECT count FROM counted"
+	for _, test := range []struct {
+		name, file, statement, prefix, wantError string
+	}{
+		{"shared CTE", "counts.sql", statement, prefix, ""},
+		{"outside topic", "../counts.sql", statement, prefix, "must name a .sql file in the topic directory"},
+		{"missing statement", "counts.sql", "", prefix, "statement is required"},
+		{"missing file", "missing.sql", statement, prefix, `read with_file "topics/activity/missing.sql"`},
+		{"empty file", "counts.sql", statement, "", `with_file "topics/activity/counts.sql" is empty`},
+		{
+			"invalid prefix parameter", "counts.sql", statement, "WITH counted AS (SELECT @unknown AS count)",
+			`SQL references undeclared parameter "unknown"`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			content := testKnowledgeFS()
+			content["topics/activity/counts.sql"] = &fstest.MapFile{Data: []byte(test.prefix + "\n")}
+			content["topics/activity/checks/connections.yaml"].Data = []byte(strings.Replace(
+				checkYAML, "    statement: SELECT 1 AS count",
+				"    with_file: "+test.file+"\n    statement: "+test.statement, 1,
+			))
+
+			c, err := loadCatalogue(content)
+			if test.wantError != "" {
+				require.ErrorContains(t, err, test.wantError)
+				return
+			}
+			require.NoError(t, err)
+			check, exists := c.GetCheck("activity.connections")
+			require.True(t, exists)
+			require.Equal(t, prefix+"\n"+statement, check.SQL[0].Statement)
+		})
+	}
+}
+
 func TestLoadCatalogueRejectsYMLExtension(t *testing.T) {
 	content := testKnowledgeFS()
 	content["topics/activity/checks/sessions.yml"] = &fstest.MapFile{Data: []byte(checkYAML)}

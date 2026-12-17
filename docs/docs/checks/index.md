@@ -17,6 +17,17 @@ Connections, sessions, transactions, and backend activities.
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
 
+## Locks and concurrency { #locks }
+
+Blocking sessions, lock wait times, and queues.
+
+| Check | What it does |
+| --- | --- |
+| [`locks.blocking_tree`](locks/blocking_tree.md) | Traces held-lock conflicts and inferred queue dependencies from each root blocker. |
+| [`locks.queues`](locks/queues.md) | Ranks lock targets by the number of waiting sessions. |
+| [`locks.root_blockers`](locks/root_blockers.md) | Ranks likely root blockers by the number of sessions waiting behind them. |
+| [`locks.waits`](locks/waits.md) | Ranks sessions by how long they have been waiting for a lock. |
+
 ## Statements { #statements }
 
 Statement workload and query performance.

@@ -1,0 +1,122 @@
+---
+# Source: https://wiki.postgresql.org/wiki/Lock_Monitoring#pg_locks_view
+name: Lock waits
+description: Ranks sessions by how long they have been waiting for a lock.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Requests are slow and you want to measure time spent waiting for locks.
+    - >-
+      The dependency checks report nothing but calls are still stuck. This check reads pg_locks
+      directly, so it still lists the waiters when no blocking chain can be worked out.
+  inspect:
+    - The longest waits and the queries affected.
+    - Use locks.root_blockers and locks.blocking_tree to investigate the sessions holding up the waiters.
+  related:
+    - locks.root_blockers
+    - locks.blocking_tree
+    - locks.queues
+columns:
+  - name: pid
+    description: >-
+      Backend process ID of the waiting session. For a parallel query this is the leader, because
+      its workers queue on its behalf.
+  - name: database_name
+    description: Database to which the session is connected.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address of the session. NULL for a local socket connection.
+  - name: lock_type
+    description: Type of object the session is waiting to lock.
+  - name: lock_mode
+    description: Requested lock mode.
+  - name: lock_target
+    description: Identifiers for the target, with relation names resolved in the connected database.
+  - name: wait_started_at
+    description: >-
+      When the session started waiting for the lock. Briefly NULL for a wait that has only just
+      started.
+  - name: wait_duration
+    description: Time the session has been waiting for the lock.
+  - name: wait_duration_ms
+    description: Time the session has been waiting for the lock in milliseconds.
+  - name: query
+    description: Statement waiting for a lock.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: null
+    description: >-
+      Maximum number of waits to show. Every row is a session that is currently stuck, so this
+      defaults to no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      -- One row per waiting session. A parallel query queues one lock request per worker,
+      -- so those are collapsed onto the leader and the earliest request is kept.
+      WITH waits AS (
+          SELECT DISTINCT ON (COALESCE(a.leader_pid, l.pid))
+                 COALESCE(a.leader_pid, l.pid) AS pid
+               , a.datname AS database_name
+               , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+               , a.usename AS user_name
+               , a.client_addr AS client_address
+               , l.locktype AS lock_type
+               , l.mode AS lock_mode
+               , NULLIF(pg_catalog.concat_ws(', '
+                   , CASE WHEN l.database <> 0 AND d.datname IS NULL
+                          THEN 'database OID ' || l.database
+                     END
+                   , CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+                          ELSE 'relation OID ' || l.relation
+                     END
+                   , 'page ' || l.page
+                   , 'tuple ' || l.tuple
+                   , 'virtual transaction ' || l.virtualxid
+                   , 'transaction ' || l.transactionid::text
+                   , 'classid ' || l.classid
+                   , 'objid ' || l.objid
+                   , 'objsubid ' || l.objsubid
+                 ), '') AS lock_target
+               , l.waitstart AS wait_started_at
+               , CASE WHEN l.waitstart IS NOT NULL
+                      THEN GREATEST(pg_catalog.statement_timestamp() - l.waitstart, interval '0')
+                 END AS wait_duration
+               , a.query
+            FROM pg_catalog.pg_locks AS l
+            LEFT JOIN pg_catalog.pg_stat_activity AS a
+              ON a.pid = l.pid
+            LEFT JOIN pg_catalog.pg_database AS d
+              ON d.oid = l.database
+            LEFT JOIN pg_catalog.pg_class AS c
+              ON c.oid = l.relation
+             AND (l.database = 0 OR d.datname = pg_catalog.current_database())
+            LEFT JOIN pg_catalog.pg_namespace AS n
+              ON n.oid = c.relnamespace
+           WHERE NOT l.granted
+           ORDER BY COALESCE(a.leader_pid, l.pid)
+                  , l.waitstart NULLS LAST
+      )
+      SELECT pid
+           , database_name
+           , application_name
+           , user_name
+           , client_address
+           , lock_type
+           , lock_mode
+           , lock_target
+           , wait_started_at
+           , wait_duration
+           , (EXTRACT(EPOCH FROM wait_duration) * 1000)::bigint AS wait_duration_ms
+           , query
+        FROM waits
+       ORDER BY wait_duration DESC NULLS LAST
+              , pid
+       LIMIT @limit;

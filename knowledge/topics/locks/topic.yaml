@@ -1,0 +1,34 @@
+---
+name: Locks and concurrency
+description: Blocking sessions, lock wait times, and queues.
+overview: |-
+  When application calls are timing out, use locks.root_blockers to see the likely roots
+  and how many sessions are affected. Use locks.blocking_tree to see the intermediate
+  requests and decide where to intervene. Use locks.waits for individual durations and
+  locks.queues to find where waiters are piling up.
+
+  A pending ALTER TABLE can block later writes that are compatible with the lock held
+  by a long-running reader. The tree helps you see when the migration is the request
+  holding up those writes.
+
+  The dependency checks use pg_locks. They match held locks by conflict and infer queue
+  order from wait timestamps and held locks. PostgreSQL keeps the actual queue order in
+  the lock manager, so verify inferred dependencies before acting on them.
+  Sessions waiting on each other appear as a circular wait. PostgreSQL cancels a real lock
+  deadlock itself once deadlock_timeout expires, so a circular wait still visible here
+  usually reflects the inferred queue order rather than a live deadlock.
+  [PostgreSQL lock dependency information](https://wiki.postgresql.org/wiki/Lock_dependency_information)
+
+  For intermittent lock waits that live checks miss, enable log_lock_waits and
+  review the PostgreSQL logs. PostgreSQL logs waits longer than deadlock_timeout,
+  which also controls when it checks for deadlocks.
+key_concepts:
+  - A session can block others while holding a conflicting lock or while waiting for one ahead of it.
+  - A session that is idle in a transaction can keep locks until the transaction ends.
+  - A row lock wait usually appears as a wait on the transaction that locked the row, not on the table.
+  - >-
+    Wait times come from pg_locks.waitstart, which records when each lock request started waiting.
+  - >-
+    A root with process ID zero identifies a prepared transaction by its root_prepared_gid.
+    It retains locks until it is committed or rolled back.
+  - Lock snapshots are for on-demand investigation. Frequent sampling can add lock manager contention.

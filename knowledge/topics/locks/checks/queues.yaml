@@ -1,0 +1,176 @@
+---
+name: Lock queues
+description: Ranks lock targets by the number of waiting sessions.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Several sessions are waiting on locks and you want to find where waiters are piling up.
+    - You want to know which table or row keeps attracting contention, rather than who to cancel.
+  inspect:
+    - Targets with many waiters or a long wait.
+    - Use locks.root_blockers and locks.blocking_tree to see how blockers contribute to the queue.
+  related:
+    - locks.root_blockers
+    - locks.blocking_tree
+    - locks.waits
+columns:
+  - name: database_name
+    description: Database containing the lock target, when applicable.
+  - name: lock_type
+    description: Type of object the sessions are waiting to lock.
+  - name: lock_target
+    description: Identifiers for the target, with relation names resolved in the connected database.
+  - name: waiting_sessions
+    description: >-
+      Number of sessions waiting to lock the target. A parallel query counts once, not once per
+      worker.
+  - name: oldest_wait_duration
+    description: Time the earliest waiter on this target has been waiting.
+  - name: oldest_wait_duration_ms
+    description: Time the earliest waiter on this target has been waiting in milliseconds.
+  - name: requested_modes
+    description: >-
+      Lock modes the waiting sessions have asked for, strongest first, each with the number of
+      sessions asking for it. A single strong request at the head of the queue is what holds up
+      everything weaker behind it.
+  - name: waiting_pids
+    description: Backend process IDs of the waiting sessions, ordered by when their wait started.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of lock targets to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH lock_strength(mode_order) AS (
+          VALUES (ARRAY['AccessShareLock', 'RowShareLock', 'RowExclusiveLock', 'ShareUpdateExclusiveLock',
+                        'ShareLock', 'ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock'])
+      )
+      -- One row per target and session, so a parallel query that has several workers queued
+      -- on the same object is counted once rather than once per worker.
+      , waiting_sessions AS (
+          SELECT l.locktype
+               , l.database
+               , l.relation
+               , l.page
+               , l.tuple
+               , l.virtualxid
+               , l.transactionid::text AS transaction_id
+               , l.classid
+               , l.objid
+               , l.objsubid
+               , COALESCE(a.leader_pid, l.pid) AS session_pid
+               , ROW(l.locktype, l.database, l.relation, l.page, l.tuple, l.virtualxid,
+                     l.transactionid::text, l.classid, l.objid, l.objsubid)::text AS target_key
+               , pg_catalog.min(l.waitstart) AS wait_started_at
+               -- the strongest mode this session is queued for on this target
+               , (pg_catalog.array_agg(l.mode
+                    ORDER BY pg_catalog.array_position(s.mode_order, l.mode) DESC NULLS LAST))[1]
+                 AS mode
+            FROM pg_catalog.pg_locks AS l
+            CROSS JOIN lock_strength AS s
+            LEFT JOIN pg_catalog.pg_stat_activity AS a
+              ON a.pid = l.pid
+           WHERE NOT l.granted
+           GROUP BY l.locktype
+                  , l.database
+                  , l.relation
+                  , l.page
+                  , l.tuple
+                  , l.virtualxid
+                  , l.transactionid::text
+                  , l.classid
+                  , l.objid
+                  , l.objsubid
+                  , COALESCE(a.leader_pid, l.pid)
+      )
+      -- How many sessions are queued for each mode on each target, strongest mode first.
+      , queue_modes AS (
+          SELECT counted.target_key
+               , pg_catalog.array_agg(counted.label ORDER BY counted.rank DESC NULLS LAST)
+                 AS requested_modes
+            FROM (
+                SELECT ws.target_key
+                     , ws.mode || ' (' || pg_catalog.count(*) || ')' AS label
+                     , pg_catalog.array_position(s.mode_order, ws.mode) AS rank
+                  FROM waiting_sessions AS ws
+                  CROSS JOIN lock_strength AS s
+                 GROUP BY ws.target_key
+                        , ws.mode
+                        , pg_catalog.array_position(s.mode_order, ws.mode)
+            ) AS counted
+           GROUP BY counted.target_key
+      )
+      , queues AS (
+          SELECT target_key
+               , locktype
+               , database
+               , relation
+               , page
+               , tuple
+               , virtualxid
+               , transaction_id
+               , classid
+               , objid
+               , objsubid
+               , pg_catalog.count(*) AS waiting_sessions
+               , CASE WHEN pg_catalog.min(wait_started_at) IS NOT NULL
+                      THEN GREATEST(pg_catalog.statement_timestamp()
+                                    - pg_catalog.min(wait_started_at), interval '0')
+                 END AS oldest_wait_duration
+               , pg_catalog.array_agg(session_pid ORDER BY wait_started_at NULLS LAST, session_pid)
+                 AS waiting_pids
+            FROM waiting_sessions
+           GROUP BY target_key
+                  , locktype
+                  , database
+                  , relation
+                  , page
+                  , tuple
+                  , virtualxid
+                  , transaction_id
+                  , classid
+                  , objid
+                  , objsubid
+      )
+      SELECT d.datname AS database_name
+           , q.locktype AS lock_type
+           , NULLIF(pg_catalog.concat_ws(', '
+               , CASE WHEN q.database <> 0 AND d.datname IS NULL
+                      THEN 'database OID ' || q.database
+                 END
+               , CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+                      ELSE 'relation OID ' || q.relation
+                 END
+               , 'page ' || q.page
+               , 'tuple ' || q.tuple
+               , 'virtual transaction ' || q.virtualxid
+               , 'transaction ' || q.transaction_id
+               , 'classid ' || q.classid
+               , 'objid ' || q.objid
+               , 'objsubid ' || q.objsubid
+             ), '') AS lock_target
+           , q.waiting_sessions
+           , q.oldest_wait_duration
+           , (EXTRACT(EPOCH FROM q.oldest_wait_duration) * 1000)::bigint AS oldest_wait_duration_ms
+           , qm.requested_modes
+           , q.waiting_pids
+        FROM queues AS q
+        JOIN queue_modes AS qm
+          ON qm.target_key = q.target_key
+        LEFT JOIN pg_catalog.pg_database AS d
+          ON d.oid = q.database
+        LEFT JOIN pg_catalog.pg_class AS c
+          ON c.oid = q.relation
+         AND (q.database = 0 OR d.datname = pg_catalog.current_database())
+        LEFT JOIN pg_catalog.pg_namespace AS n
+          ON n.oid = c.relnamespace
+       ORDER BY q.waiting_sessions DESC
+              , q.oldest_wait_duration DESC NULLS LAST
+              , q.waiting_pids[1]
+       LIMIT @limit;
