@@ -7,7 +7,7 @@
 
 **What it does**
 
-Ranks statements by average execution time in the selected database.
+Ranks statements by average execution time.
 
 ```sh
 pgcue run statements.top
@@ -51,7 +51,7 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--database` | string | `null` | Database to inspect. Defaults to the connected database. |
+| `--database` | string, accepts NULL | `""` | Database to inspect. Defaults to the connected database. Use NULL for all databases. |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of statements to show. Use NULL for no limit. |
 | `--minimum-calls` | integer, minimum 1 | `2` | Minimum number of calls required for a statement to be included. |
 

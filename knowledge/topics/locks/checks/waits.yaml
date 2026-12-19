@@ -47,6 +47,11 @@ columns:
   - name: query
     description: Statement waiting for a lock.
 parameters:
+  database:
+    type: string
+    nullable: true
+    default: ""
+    description: Database of waiting sessions. Defaults to the connected database. Use NULL for all databases.
   limit:
     type: integer
     minimum: 1
@@ -102,6 +107,7 @@ sql:
             LEFT JOIN pg_catalog.pg_namespace AS n
               ON n.oid = c.relnamespace
            WHERE NOT l.granted
+             AND (@database::text IS NULL OR a.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
            ORDER BY COALESCE(a.leader_pid, l.pid)
                   , l.waitstart NULLS LAST
       )

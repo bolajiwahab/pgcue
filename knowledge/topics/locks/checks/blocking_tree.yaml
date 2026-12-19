@@ -92,6 +92,11 @@ columns:
   - name: query
     description: Most recently observed statement in the session. NULL for a prepared transaction.
 parameters:
+  database:
+    type: string
+    nullable: true
+    default: ""
+    description: Database affected by the blocking chains. Defaults to the connected database. Use NULL for all databases.
   limit:
     type: integer
     minimum: 1
@@ -113,9 +118,7 @@ sql:
                , ARRAY[root_pid]
                , ARRAY[root_pid]
             FROM roots
-
            UNION ALL
-
           SELECT l.root_pid
                , l.root_vxid
                , l.level + 1
@@ -123,12 +126,12 @@ sql:
                , l.visited || next.pids
             FROM levels AS l
            CROSS JOIN LATERAL (
-                SELECT pg_catalog.array_agg(DISTINCT e.waiting_pid) AS pids
-                  FROM blocker_links AS e
-                 WHERE e.blocking_pid = ANY(l.frontier)
-                   AND (e.blocking_pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
-                   AND NOT e.waiting_pid = ANY(l.visited)
-           ) AS next
+                   SELECT pg_catalog.array_agg(DISTINCT e.waiting_pid) AS pids
+                     FROM blocker_links AS e
+                    WHERE e.blocking_pid = ANY(l.frontier)
+                      AND (e.blocking_pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
+                      AND NOT e.waiting_pid = ANY(l.visited)
+                 ) AS next
            WHERE next.pids IS NOT NULL
       )
       , root_levels AS (
@@ -205,16 +208,8 @@ sql:
            , CASE WHEN e.waitstart IS NOT NULL
                THEN (EXTRACT(EPOCH FROM GREATEST(pg_catalog.statement_timestamp() - e.waitstart, interval '0')) * 1000)::bigint
              END AS wait_duration_ms
-           , pg_catalog.statement_timestamp() - CASE WHEN t.pid = 0
-                                                  THEN x.prepared
-                                                  ELSE a.xact_start
-                                                END AS transaction_age
-           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp()
-                                  - CASE WHEN t.pid = 0
-                                      THEN x.prepared
-                                      ELSE a.xact_start
-                                    END)) * 1000)::bigint
-             AS transaction_age_ms
+           , pg_catalog.statement_timestamp() - CASE WHEN t.pid = 0 THEN x.prepared ELSE a.xact_start END AS transaction_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - CASE WHEN t.pid = 0 THEN x.prepared ELSE a.xact_start END)) * 1000)::bigint AS transaction_age_ms
            , CASE WHEN t.pid = 0
                THEN 'prepared transaction'
                ELSE a.state
@@ -236,8 +231,10 @@ sql:
           ON e.waiting_pid = t.pid
          AND e.blocking_pid = t.blocked_by_pid
          AND (t.blocked_by_pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)
-        LEFT JOIN prepared_transactions AS x ON x.virtualtransaction = t.root_vxid
-        LEFT JOIN cycles AS cy ON cy.pid = t.pid
+        LEFT JOIN prepared_transactions AS x
+          ON x.virtualtransaction = t.root_vxid
+        LEFT JOIN cycles AS cy
+          ON cy.pid = t.pid
         LEFT JOIN impact AS i
           ON i.blocking_pid = t.pid
          AND (t.pid != 0 OR i.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)

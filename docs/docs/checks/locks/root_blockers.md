@@ -58,6 +58,7 @@ Current state at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
+| `--database` | string, accepts NULL | `""` | Database affected by the blocking chains. Defaults to the connected database. Use NULL for all databases. |
 | `--limit` | integer, minimum 1, accepts NULL | `null` | Maximum number of root blockers to show. Every row is a chain you may need to act on, so this defaults to no limit. |
 
 

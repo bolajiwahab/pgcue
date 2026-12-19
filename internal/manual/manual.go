@@ -177,8 +177,11 @@ func writeBullets(text *strings.Builder, heading string, values []string) {
 
 // FormatDefault formats a parameter default for display.
 func FormatDefault(value any) string {
-	if value == nil {
+	switch value {
+	case nil:
 		return "null"
+	case "":
+		return `""`
 	}
 	return fmt.Sprint(value)
 }

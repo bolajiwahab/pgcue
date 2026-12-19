@@ -1,6 +1,6 @@
 ---
 name: Top queries by average execution time
-description: Ranks statements by average execution time in the selected database.
+description: Ranks statements by average execution time.
 requires_monitor: true
 result: cumulative
 guidance:
@@ -40,8 +40,9 @@ columns:
 parameters:
   database:
     type: string
-    default: null
-    description: Database to inspect. Defaults to the connected database.
+    nullable: true
+    default: ""
+    description: Database to inspect. Defaults to the connected database. Use NULL for all databases.
   minimum_calls:
     type: integer
     minimum: 1
@@ -74,7 +75,7 @@ sql:
         JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
-         AND d.datname = COALESCE(@database, pg_catalog.current_database())
+         AND (@database::text IS NULL OR d.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
        ORDER BY mean_exec_time_ms DESC
               , calls DESC
        LIMIT @limit;
@@ -99,7 +100,7 @@ sql:
         JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
-         AND d.datname = COALESCE(@database, pg_catalog.current_database())
+         AND (@database::text IS NULL OR d.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
        ORDER BY mean_exec_time_ms DESC
               , calls DESC
        LIMIT @limit;
@@ -124,7 +125,7 @@ sql:
         JOIN {{ extension.pg_stat_statements.schema }}.pg_stat_statements AS p
           ON d.oid = p.dbid
        WHERE calls >= @minimum_calls
-         AND d.datname = COALESCE(@database, pg_catalog.current_database())
+         AND (@database::text IS NULL OR d.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
        ORDER BY mean_exec_time_ms DESC
               , calls DESC
        LIMIT @limit;

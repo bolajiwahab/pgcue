@@ -47,6 +47,7 @@ Current state at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
+| `--database` | string, accepts NULL | `""` | Database of waiting sessions. Defaults to the connected database. Use NULL for all databases. |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of lock targets to show. Use NULL for no limit. |
 
 

@@ -34,7 +34,7 @@ Statement workload and query performance.
 
 | Check | What it does |
 | --- | --- |
-| [`statements.top`](statements/top.md) | Ranks statements by average execution time in the selected database. |
+| [`statements.top`](statements/top.md) | Ranks statements by average execution time. |
 
 ## Storage { #storage }
 

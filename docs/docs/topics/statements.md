@@ -20,4 +20,4 @@ every individual execution.
 
 | Check | What it does |
 | --- | --- |
-| [`statements.top`](../checks/statements/top.md) | Ranks statements by average execution time in the selected database. |
+| [`statements.top`](../checks/statements/top.md) | Ranks statements by average execution time. |

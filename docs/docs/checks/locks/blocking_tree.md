@@ -58,6 +58,7 @@ Current state at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
+| `--database` | string, accepts NULL | `""` | Database affected by the blocking chains. Defaults to the connected database. Use NULL for all databases. |
 | `--limit` | integer, minimum 1, accepts NULL | `null` | Maximum number of rows to show. Capping this truncates the tree part way through, so it defaults to no limit; set it only to peek at a very large pile-up. |
 
 

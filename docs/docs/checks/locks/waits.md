@@ -51,6 +51,7 @@ Current state at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
+| `--database` | string, accepts NULL | `""` | Database of waiting sessions. Defaults to the connected database. Use NULL for all databases. |
 | `--limit` | integer, minimum 1, accepts NULL | `null` | Maximum number of waits to show. Every row is a session that is currently stuck, so this defaults to no limit. |
 
 

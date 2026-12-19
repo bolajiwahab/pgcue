@@ -12,7 +12,8 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , ('AccessExclusiveLock', 8, ARRAY['AccessShareLock', 'RowShareLock', 'RowExclusiveLock', 'ShareUpdateExclusiveLock', 'ShareLock', 'ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock'])
 )
 , locks AS MATERIALIZED (
-    SELECT ROW(l.locktype
+    SELECT ROW(
+               l.locktype
              , l.database
              , l.relation
              , l.page
@@ -21,7 +22,8 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
              , l.transactionid::text
              , l.classid
              , l.objid
-             , l.objsubid)::text AS target
+             , l.objsubid
+           )::text AS target
          , l.locktype
          , l.database
          , l.relation
@@ -36,8 +38,10 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
       FROM pg_catalog.pg_locks AS l
       -- Predicate locks (SIReadLock) are absent from lock_modes, so this join drops them. They
       -- are always granted and never block a request.
-      JOIN lock_modes AS m ON m.mode = l.mode
-      LEFT JOIN pg_catalog.pg_stat_activity AS a ON a.pid = l.pid
+      JOIN lock_modes AS m
+        ON m.mode = l.mode
+      LEFT JOIN pg_catalog.pg_stat_activity AS a
+        ON a.pid = l.pid
       -- Fast-path locks block nobody. A session takes one only for a weak relation mode, and
       -- every mode that conflicts with those is strong enough to make PostgreSQL move the
       -- fast-path entries into the main lock table before the request starts waiting, so a
@@ -90,18 +94,18 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , pg_catalog.min(waitstart) AS earliest_blocked
          , pg_catalog.array_agg(DISTINCT related_pid) AS related_pids
       FROM (
-          SELECT blocking_pid AS session_pid
-               , target
-               , waiting_pid AS related_pid
-               , waitstart
-            FROM held_blockers
-           UNION ALL
-          SELECT waiting_pid
-               , target
-               , blocking_pid
-               , NULL::timestamptz
-            FROM held_blockers
-      ) AS links
+              SELECT blocking_pid AS session_pid
+                   , target
+                   , waiting_pid AS related_pid
+                   , waitstart
+                FROM held_blockers
+               UNION ALL
+              SELECT waiting_pid
+                   , target
+                   , blocking_pid
+                   , NULL::timestamptz
+                FROM held_blockers
+           ) AS links
      GROUP BY session_pid
             , target
 )
@@ -139,9 +143,7 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , pg_catalog.dense_rank() OVER queue_position AS queue_order
       FROM queue_positions AS w
     -- Predecessor selection relies on request_id increasing with queue_order.
-    WINDOW queue_position AS (
-           ORDER BY target, queue_start, (queue_start = waitstart), waitstart
-    )
+    WINDOW queue_position AS (ORDER BY target, queue_start, (queue_start = waitstart), waitstart)
 )
 , previous_by_mode AS (
     SELECT w.request_id AS waiter_id
@@ -157,8 +159,10 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
     SELECT p.waiter_id
          , p.predecessor_id
       FROM previous_by_mode AS p
-      JOIN ordered_waiters AS w ON w.request_id = p.waiter_id
-      JOIN ordered_waiters AS q ON q.request_id = p.predecessor_id
+      JOIN ordered_waiters AS w
+        ON w.request_id = p.waiter_id
+      JOIN ordered_waiters AS q
+        ON q.request_id = p.predecessor_id
      WHERE q.session_pid != w.session_pid
        AND q.mode = ANY(w.conflicts)
        AND q.session_pid != ALL(w.held_dependency_pids)
@@ -168,15 +172,15 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
     SELECT waiter_id
          , pg_catalog.array_agg(DISTINCT predecessor_id) AS request_ids
       FROM (
-          SELECT waiter_id, predecessor_id
-            FROM nearest_by_mode
-
-           UNION ALL
-
-          SELECT n.waiter_id, p.predecessor_id
-            FROM nearest_by_mode AS n
-            JOIN nearest_by_mode AS p ON p.waiter_id = n.predecessor_id
-      ) AS witnesses
+              SELECT waiter_id
+                   , predecessor_id
+                FROM nearest_by_mode
+               UNION ALL
+              SELECT n.waiter_id, p.predecessor_id
+                FROM nearest_by_mode AS n
+                JOIN nearest_by_mode AS p
+                  ON p.waiter_id = n.predecessor_id
+           ) AS witnesses
      GROUP BY waiter_id
 )
 , queued_blockers AS (
@@ -191,32 +195,33 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , ahead.mode AS blocking_mode
          , w.waitstart
       FROM ordered_waiters AS w
-      LEFT JOIN queue_witnesses AS proof ON proof.waiter_id = w.request_id
+      LEFT JOIN queue_witnesses AS proof
+        ON proof.waiter_id = w.request_id
      CROSS JOIN LATERAL (
-          WITH witnesses AS MATERIALIZED (
-              SELECT r.session_pid
-                   , r.mode
-                   , r.queue_order
-                FROM ordered_waiters AS r
-               WHERE r.request_id = ANY(proof.request_ids)
-          )
-          SELECT q.session_pid
-               , q.mode
-            FROM ordered_waiters AS q
-           WHERE q.target = w.target
-             AND q.session_pid != w.session_pid
-             AND q.mode = ANY(w.conflicts)
-             AND q.queue_order < w.queue_order
-             AND q.session_pid != ALL(w.held_dependency_pids)
-             AND NOT EXISTS (
-                 SELECT
-                   FROM witnesses AS r
-                  WHERE r.queue_order > q.queue_order
-                    AND r.mode = ANY(q.conflicts)
-                    AND r.session_pid != q.session_pid
-                    AND r.session_pid != ALL(q.held_dependency_pids)
-               )
-     ) AS ahead
+             WITH witnesses AS MATERIALIZED (
+                 SELECT r.session_pid
+                      , r.mode
+                      , r.queue_order
+                   FROM ordered_waiters AS r
+                  WHERE r.request_id = ANY(proof.request_ids)
+             )
+             SELECT q.session_pid
+                  , q.mode
+               FROM ordered_waiters AS q
+              WHERE q.target = w.target
+                AND q.session_pid != w.session_pid
+                AND q.mode = ANY(w.conflicts)
+                AND q.queue_order < w.queue_order
+                AND q.session_pid != ALL(w.held_dependency_pids)
+                AND NOT EXISTS (
+                      SELECT NULL
+                        FROM witnesses AS r
+                       WHERE r.queue_order > q.queue_order
+                         AND r.mode = ANY(q.conflicts)
+                         AND r.session_pid != q.session_pid
+                         AND r.session_pid != ALL(q.held_dependency_pids)
+                    )
+           ) AS ahead
 )
 , blockers AS (
     SELECT waiting_pid
@@ -230,9 +235,7 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , blocking_mode
          , waitstart
       FROM held_blockers
-
-    UNION ALL
-
+     UNION ALL
     SELECT waiting_pid
          , blocking_pid
          , blocking_vxid
@@ -273,7 +276,8 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , p.database
          , p.owner
       FROM locks AS l
-      JOIN pg_catalog.pg_prepared_xacts AS p ON p.transaction = l.transactionid
+      JOIN pg_catalog.pg_prepared_xacts AS p
+        ON p.transaction = l.transactionid
      WHERE l.session_pid = 0
        AND l.locktype = 'transactionid'
        AND l.mode = 'ExclusiveLock'
@@ -291,14 +295,13 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , blocking_vxid
          , waiting_pid
       FROM blocker_links
-
-    UNION
-
+     UNION
     SELECT r.blocking_pid
          , r.blocking_vxid
          , e.waiting_pid
       FROM reachability AS r
-      JOIN blocker_links AS e ON e.blocking_pid = r.waiting_pid
+      JOIN blocker_links AS e
+        ON e.blocking_pid = r.waiting_pid
 )
 , cycles AS (
     SELECT r.blocking_pid AS pid
@@ -313,24 +316,41 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
     SELECT DISTINCT e.blocking_pid AS root_pid
          , e.blocking_vxid AS root_vxid
       FROM blocker_links AS e
-     WHERE NOT EXISTS (SELECT FROM blocker_links AS up WHERE up.waiting_pid = e.blocking_pid)
+     WHERE NOT EXISTS (
+             SELECT NULL
+               FROM blocker_links AS up
+              WHERE up.waiting_pid = e.blocking_pid
+           )
 )
-, roots AS (
+, root_candidates AS (
     SELECT root_pid
          , root_vxid
       FROM natural_roots
-
-    UNION ALL
-
+     UNION ALL
     SELECT c.pid
          , NULL::text
       FROM cycles AS c
      WHERE NOT EXISTS (
-           SELECT
-             FROM natural_roots AS n
-             JOIN reachability AS r
-               ON r.blocking_pid = n.root_pid
-              AND r.blocking_vxid IS NOT DISTINCT FROM n.root_vxid
-            WHERE r.waiting_pid = c.pid
-         )
+             SELECT NULL
+               FROM natural_roots AS n
+               JOIN reachability AS r
+                 ON r.blocking_pid = n.root_pid
+                AND r.blocking_vxid IS NOT DISTINCT FROM n.root_vxid
+              WHERE r.waiting_pid = c.pid
+           )
+)
+, roots AS (
+    SELECT c.root_pid
+         , c.root_vxid
+      FROM root_candidates AS c
+     WHERE @database::text IS NULL
+        OR EXISTS (
+             SELECT NULL
+               FROM reachability AS r
+               JOIN pg_catalog.pg_stat_activity AS a
+                 ON a.pid = r.waiting_pid
+              WHERE r.blocking_pid = c.root_pid
+                AND r.blocking_vxid IS NOT DISTINCT FROM c.root_vxid
+                AND a.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database())
+           )
 )

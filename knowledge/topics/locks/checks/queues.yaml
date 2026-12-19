@@ -1,4 +1,5 @@
 ---
+# yamllint disable rule:line-length
 name: Lock queues
 description: Ranks lock targets by the number of waiting sessions.
 requires_monitor: true
@@ -37,6 +38,11 @@ columns:
   - name: oldest_wait_duration_ms
     description: Time the earliest waiter on this target has been waiting in milliseconds.
 parameters:
+  database:
+    type: string
+    nullable: true
+    default: ""
+    description: Database of waiting sessions. Defaults to the connected database. Use NULL for all databases.
   limit:
     type: integer
     minimum: 1
@@ -48,8 +54,18 @@ sql:
       postgresql: "14"
     statement: |
       WITH lock_strength(mode_order) AS (
-          VALUES (ARRAY['AccessShareLock', 'RowShareLock', 'RowExclusiveLock', 'ShareUpdateExclusiveLock',
-                        'ShareLock', 'ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock'])
+          VALUES (
+              ARRAY[
+                  'AccessShareLock'
+                , 'RowShareLock'
+                , 'RowExclusiveLock'
+                , 'ShareUpdateExclusiveLock'
+                , 'ShareLock'
+                , 'ShareRowExclusiveLock'
+                , 'ExclusiveLock'
+                , 'AccessExclusiveLock'
+              ]
+          )
       )
       -- One row per target and session, so a parallel query that has several workers queued
       -- on the same object is counted once rather than once per worker.
@@ -65,7 +81,8 @@ sql:
                , l.objid
                , l.objsubid
                , COALESCE(a.leader_pid, l.pid) AS session_pid
-               , ROW(l.locktype
+               , ROW(
+                     l.locktype
                    , l.database
                    , l.relation
                    , l.page
@@ -74,17 +91,17 @@ sql:
                    , l.transactionid::text
                    , l.classid
                    , l.objid
-                   , l.objsubid)::text AS target_key
+                   , l.objsubid
+                 )::text AS target_key
                , pg_catalog.min(l.waitstart) AS wait_started_at
                -- the strongest mode this session is queued for on this target
-               , (pg_catalog.array_agg(l.mode
-                    ORDER BY pg_catalog.array_position(s.mode_order, l.mode) DESC NULLS LAST))[1]
-                 AS mode
+               , (pg_catalog.array_agg(l.mode ORDER BY pg_catalog.array_position(s.mode_order, l.mode) DESC NULLS LAST))[1] AS mode
             FROM pg_catalog.pg_locks AS l
-            CROSS JOIN lock_strength AS s
+           CROSS JOIN lock_strength AS s
             LEFT JOIN pg_catalog.pg_stat_activity AS a
               ON a.pid = l.pid
            WHERE NOT l.granted
+             AND (@database::text IS NULL OR a.datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
            GROUP BY l.locktype
                   , l.database
                   , l.relation
@@ -100,18 +117,17 @@ sql:
       -- How many sessions are queued for each mode on each target, strongest mode first.
       , queue_modes AS (
           SELECT counted.target_key
-               , pg_catalog.array_agg(counted.label ORDER BY counted.rank DESC NULLS LAST)
-                 AS requested_modes
+               , pg_catalog.array_agg(counted.label ORDER BY counted.rank DESC NULLS LAST) AS requested_modes
             FROM (
-                SELECT ws.target_key
-                     , ws.mode || ' (' || pg_catalog.count(*) || ')' AS label
-                     , pg_catalog.array_position(s.mode_order, ws.mode) AS rank
-                  FROM waiting_sessions AS ws
-                  CROSS JOIN lock_strength AS s
-                 GROUP BY ws.target_key
-                        , ws.mode
-                        , pg_catalog.array_position(s.mode_order, ws.mode)
-            ) AS counted
+                   SELECT ws.target_key
+                        , ws.mode || ' (' || pg_catalog.count(*) || ')' AS label
+                        , pg_catalog.array_position(s.mode_order, ws.mode) AS rank
+                     FROM waiting_sessions AS ws
+                    CROSS JOIN lock_strength AS s
+                    GROUP BY ws.target_key
+                           , ws.mode
+                           , pg_catalog.array_position(s.mode_order, ws.mode)
+                 ) AS counted
            GROUP BY counted.target_key
       )
       , queues AS (
@@ -128,11 +144,9 @@ sql:
                , objsubid
                , pg_catalog.count(*) AS waiting_sessions
                , CASE WHEN pg_catalog.min(wait_started_at) IS NOT NULL
-                   THEN GREATEST(pg_catalog.statement_timestamp()
-                                 - pg_catalog.min(wait_started_at), interval '0')
+                   THEN GREATEST(pg_catalog.statement_timestamp() - pg_catalog.min(wait_started_at), interval '0')
                  END AS oldest_wait_duration
-               , pg_catalog.array_agg(session_pid ORDER BY wait_started_at NULLS LAST, session_pid)
-                 AS waiting_pids
+               , pg_catalog.array_agg(session_pid ORDER BY wait_started_at NULLS LAST, session_pid) AS waiting_pids
             FROM waiting_sessions
            GROUP BY target_key
                   , locktype
@@ -148,22 +162,26 @@ sql:
       )
       SELECT d.datname AS database_name
            , q.locktype AS lock_type
-           , NULLIF(pg_catalog.concat_ws(', '
-               , CASE WHEN q.database != 0 AND d.datname IS NULL
-                   THEN 'database OID ' || q.database
-                 END
-               , CASE WHEN c.oid IS NOT NULL
-                   THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
-                   ELSE 'relation OID ' || q.relation
-                 END
-               , 'page ' || q.page
-               , 'tuple ' || q.tuple
-               , 'virtual transaction ' || q.virtualxid
-               , 'transaction ' || q.transaction_id
-               , 'classid ' || q.classid
-               , 'objid ' || q.objid
-               , 'objsubid ' || q.objsubid
-             ), '') AS lock_target
+           , NULLIF(
+                 pg_catalog.concat_ws(
+                     ', '
+                   , CASE WHEN q.database != 0 AND d.datname IS NULL
+                       THEN 'database OID ' || q.database
+                     END
+                   , CASE WHEN c.oid IS NOT NULL
+                       THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+                       ELSE 'relation OID ' || q.relation
+                     END
+                   , 'page ' || q.page
+                   , 'tuple ' || q.tuple
+                   , 'virtual transaction ' || q.virtualxid
+                   , 'transaction ' || q.transaction_id
+                   , 'classid ' || q.classid
+                   , 'objid ' || q.objid
+                   , 'objsubid ' || q.objsubid
+                 )
+               , ''
+             ) AS lock_target
            , qm.requested_modes
            , q.waiting_sessions
            , q.waiting_pids
