@@ -16,7 +16,7 @@ release = [
     "commitizen==4.20.1",
 ]
 tooling = [
-    "uv==0.13.13",
+    "uv==0.13.15",
 ]
 
 [tool.uv]
