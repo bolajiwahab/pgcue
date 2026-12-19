@@ -33,12 +33,12 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | Backend process ID of the session, or zero for a prepared transaction. For a parallel query this is the leader, because its workers share the leader's locks. A session appears once per blocker, so it can occupy several rows under one root, at the level of each. |
-| `level` | Zero for the root row. Other rows are one level below their direct blocker, using that blocker's shortest distance from the root. |
+| `level` | Zero for the root row. Other rows are one level below their direct blocker, using that blocker's shortest distance from the root. A circular wait closes the chain by repeating a session that already appeared, one level deeper, so the loop is visible and the chain ends there rather than running on. |
 | `blocked_by_pid` | Process ID of a direct blocker. The blocker can hold a conflicting lock or have an inferred conflicting request ahead in the queue. NULL at level zero. |
 | `root_pid` | Process ID of the root blocker at the head of this chain. Zero represents a prepared transaction, and each one heads its own chain, so pair this with root_prepared_gid to tell those chains apart. |
 | `root_prepared_gid` | Identifier of the prepared transaction at the head of the chain, when applicable. |
 | `cycle_pids` | Sessions waiting on each other along with this one, including this session. NULL when this session is not in a circular wait. Where two circular waits share a session the list covers both, so releasing one of these sessions does not always free the others. |
-| `blocked_sessions` | Distinct sessions held up by this one under the same root, including sessions reached through multiple paths. At level zero this equals blocked_sessions in locks.root_blockers. |
+| `blocked_sessions` | Distinct sessions held up by this one, counted across every chain it appears in rather than this root alone, so totals can overlap between rows. Sessions reached through more than one path are counted once. At level zero this equals blocked_sessions in locks.root_blockers. |
 | `lock_type` | Type of object this session is waiting to lock. NULL at level zero. |
 | `lock_target` | Table or index the lock is on, resolved only in the connected database. NULL when the wait is not on a relation, such as a wait on another transaction. |
 | `requested_lock_mode` | Lock mode this session is waiting for. NULL at level zero. |
@@ -46,12 +46,10 @@ Current state at execution time.
 | `wait_duration` | Time this session has been waiting for the lock. NULL at level zero, which is not waiting for anything, and briefly NULL for a wait that has only just started. |
 | `wait_duration_ms` | Time this session has been waiting for the lock in milliseconds. NULL at level zero. |
 | `transaction_age` | Time the session has had a transaction open, which is how long it has been able to hold locks. For a prepared transaction, the time since it was prepared. |
-| `transaction_age_ms` | Time the session has had a transaction open in milliseconds. |
-| `state_age` | Time the session has spent in its current state. For a session idle in a transaction this is how long it has been holding locks without running anything. |
-| `state_age_ms` | Time the session has spent in its current state in milliseconds. |
+| `transaction_age_ms` | Time the session has had a transaction open in milliseconds. For a prepared transaction, the time since it was prepared. |
 | `state` | Current state of the session, or "prepared transaction" when the blocker is a prepared transaction rather than a live session. |
 | `database_name` | Database of the session or prepared transaction. |
-| `application_name` | Client-supplied application name. |
+| `application_name` | Client-supplied application name. NULL for a prepared transaction, which has no session. |
 | `user_name` | PostgreSQL role of the session or prepared transaction owner. |
 | `query` | Most recently observed statement in the session. NULL for a prepared transaction. |
 

@@ -1,4 +1,5 @@
 ---
+# yamllint disable rule:line-length
 name: Blocking tree
 description: Traces held-lock conflicts and inferred queue dependencies from each root blocker.
 requires_monitor: true
@@ -26,7 +27,9 @@ columns:
   - name: level
     description: >-
       Zero for the root row. Other rows are one level below their direct blocker, using that
-      blocker's shortest distance from the root.
+      blocker's shortest distance from the root. A circular wait closes the chain by repeating a
+      session that already appeared, one level deeper, so the loop is visible and the chain ends
+      there rather than running on.
   - name: blocked_by_pid
     description: >-
       Process ID of a direct blocker. The blocker can hold a conflicting lock or have an inferred
@@ -45,8 +48,9 @@ columns:
       both, so releasing one of these sessions does not always free the others.
   - name: blocked_sessions
     description: >-
-      Distinct sessions held up by this one under the same root, including sessions reached through
-      multiple paths. At level zero this equals blocked_sessions in locks.root_blockers.
+      Distinct sessions held up by this one, counted across every chain it appears in rather than
+      this root alone, so totals can overlap between rows. Sessions reached through more than one
+      path are counted once. At level zero this equals blocked_sessions in locks.root_blockers.
   - name: lock_type
     description: Type of object this session is waiting to lock. NULL at level zero.
   - name: lock_target
@@ -70,13 +74,9 @@ columns:
       Time the session has had a transaction open, which is how long it has been able to hold locks.
       For a prepared transaction, the time since it was prepared.
   - name: transaction_age_ms
-    description: Time the session has had a transaction open in milliseconds.
-  - name: state_age
     description: >-
-      Time the session has spent in its current state. For a session idle in a transaction this is
-      how long it has been holding locks without running anything.
-  - name: state_age_ms
-    description: Time the session has spent in its current state in milliseconds.
+      Time the session has had a transaction open in milliseconds. For a prepared transaction,
+      the time since it was prepared.
   - name: state
     description: >-
       Current state of the session, or "prepared transaction" when the blocker is a prepared
@@ -84,7 +84,8 @@ columns:
   - name: database_name
     description: Database of the session or prepared transaction.
   - name: application_name
-    description: Client-supplied application name.
+    description: >-
+      Client-supplied application name. NULL for a prepared transaction, which has no session.
   - name: user_name
     description: PostgreSQL role of the session or prepared transaction owner.
   - name: query
@@ -101,32 +102,86 @@ parameters:
 sql:
   - requires:
       postgresql: "14"
-    with_file: lock_dependencies.sql
+    base: lock_dependencies.sql
     statement: |
-      , chain AS (
-          SELECT root_pid AS pid, 0 AS level, NULL::integer AS blocked_by_pid, root_pid, root_vxid
+      -- Visit each session at its nearest level from a root. Direct links supply the tree rows separately.
+      , levels(root_pid, root_vxid, level, frontier, visited) AS (
+          SELECT root_pid
+               , root_vxid
+               , 0
+               , ARRAY[root_pid]
+               , ARRAY[root_pid]
             FROM roots
 
-          UNION ALL
+           UNION ALL
 
-          SELECT e.waiting_pid, l.level + 1, l.pid, l.root_pid, l.root_vxid
+          SELECT l.root_pid
+               , l.root_vxid
+               , l.level + 1
+               , next.pids
+               , l.visited || next.pids
+            FROM levels AS l
+           CROSS JOIN LATERAL (
+                SELECT pg_catalog.array_agg(DISTINCT e.waiting_pid) AS pids
+                  FROM blocker_links AS e
+                 WHERE e.blocking_pid = ANY(l.frontier)
+                   AND (e.blocking_pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
+                   AND NOT e.waiting_pid = ANY(l.visited)
+           ) AS next
+           WHERE next.pids IS NOT NULL
+      )
+      , root_levels AS (
+          SELECT l.root_pid
+               , l.root_vxid
+               , l.level
+               , f.pid
+            FROM levels AS l
+           CROSS JOIN pg_catalog.unnest(l.frontier) AS f(pid)
+      )
+      , chain AS (
+          SELECT root_pid AS pid
+               , 0 AS level
+               , NULL::integer AS blocked_by_pid
+               , root_pid
+               , root_vxid
+            FROM roots
+           UNION ALL
+          SELECT e.waiting_pid
+               , l.level + 1
+               , l.pid
+               , l.root_pid
+               , l.root_vxid
             FROM root_levels AS l
             JOIN blocker_links AS e
               ON e.blocking_pid = l.pid
-             AND (l.pid <> 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
+             AND (l.pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM l.root_vxid)
       )
       , displayed_blockers AS (
           SELECT DISTINCT ON (waiting_pid, blocking_pid, blocking_vxid)
-                 waiting_pid, blocking_pid, blocking_vxid, locktype, database, relation,
-                 requested_mode, blocking_mode, waitstart
+                 waiting_pid
+               , blocking_pid
+               , blocking_vxid
+               , locktype
+               , database
+               , relation
+               , requested_mode
+               , blocking_mode
+               , waitstart
             FROM direct_blockers
-           ORDER BY waiting_pid, blocking_pid, blocking_vxid, waitstart NULLS LAST, target
+           ORDER BY waiting_pid
+                  , blocking_pid
+                  , blocking_vxid
+                  , waitstart NULLS LAST
+                  , target
       )
       , impact AS (
-          SELECT blocking_pid, blocking_vxid, pg_catalog.count(*) AS blocked_sessions
+          SELECT blocking_pid
+               , blocking_vxid
+               , pg_catalog.count(*) AS blocked_sessions
             FROM reachability
-           WHERE blocking_pid <> waiting_pid
-           GROUP BY blocking_pid, blocking_vxid
+           WHERE blocking_pid != waiting_pid
+           GROUP BY blocking_pid
+                  , blocking_vxid
       )
       SELECT t.pid
            , t.level
@@ -136,51 +191,65 @@ sql:
            , cy.members AS cycle_pids
            , COALESCE(i.blocked_sessions, 0) AS blocked_sessions
            , e.locktype AS lock_type
-           , CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
-                  WHEN e.relation IS NOT NULL THEN 'relation OID ' || e.relation
+           , CASE WHEN c.oid IS NOT NULL
+               THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+             WHEN e.relation IS NOT NULL
+               THEN 'relation OID ' || e.relation
              END AS lock_target
            , e.requested_mode AS requested_lock_mode
            , e.blocking_mode AS blocking_lock_mode
            , CASE WHEN e.waitstart IS NOT NULL
-                  THEN GREATEST(pg_catalog.statement_timestamp() - e.waitstart, interval '0')
+               THEN GREATEST(pg_catalog.statement_timestamp() - e.waitstart, interval '0')
              END AS wait_duration
            , CASE WHEN e.waitstart IS NOT NULL
-                  THEN (EXTRACT(EPOCH FROM GREATEST(pg_catalog.statement_timestamp() - e.waitstart,
-                                                    interval '0')) * 1000)::bigint
+               THEN (EXTRACT(EPOCH FROM GREATEST(pg_catalog.statement_timestamp() - e.waitstart, interval '0')) * 1000)::bigint
              END AS wait_duration_ms
-           , pg_catalog.statement_timestamp()
-             - CASE WHEN t.pid = 0 THEN x.prepared ELSE a.xact_start END AS transaction_age
+           , pg_catalog.statement_timestamp() - CASE WHEN t.pid = 0
+                                                  THEN x.prepared
+                                                  ELSE a.xact_start
+                                                END AS transaction_age
            , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp()
-               - CASE WHEN t.pid = 0 THEN x.prepared ELSE a.xact_start END)) * 1000)::bigint
+                                  - CASE WHEN t.pid = 0
+                                      THEN x.prepared
+                                      ELSE a.xact_start
+                                    END)) * 1000)::bigint
              AS transaction_age_ms
-           , pg_catalog.statement_timestamp() - a.state_change AS state_age
-           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.state_change)) * 1000)::bigint
-             AS state_age_ms
-           , CASE WHEN t.pid = 0 THEN 'prepared transaction' ELSE a.state END AS state
-           , CASE WHEN t.pid = 0 THEN x.database ELSE a.datname END AS database_name
+           , CASE WHEN t.pid = 0
+               THEN 'prepared transaction'
+               ELSE a.state
+             END AS state
+           , CASE WHEN t.pid = 0
+               THEN x.database
+               ELSE a.datname
+             END AS database_name
            , CASE WHEN a.pid IS NOT NULL
-                  THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
+               THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
              END AS application_name
-           , CASE WHEN t.pid = 0 THEN x.owner ELSE a.usename END AS user_name
+           , CASE WHEN t.pid = 0
+               THEN x.owner
+               ELSE a.usename
+             END AS user_name
            , a.query
         FROM chain AS t
         LEFT JOIN displayed_blockers AS e
           ON e.waiting_pid = t.pid
          AND e.blocking_pid = t.blocked_by_pid
-         AND (t.blocked_by_pid <> 0 OR e.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)
+         AND (t.blocked_by_pid != 0 OR e.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)
         LEFT JOIN prepared_transactions AS x ON x.virtualtransaction = t.root_vxid
         LEFT JOIN cycles AS cy ON cy.pid = t.pid
         LEFT JOIN impact AS i
           ON i.blocking_pid = t.pid
-         AND (t.pid <> 0 OR i.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)
+         AND (t.pid != 0 OR i.blocking_vxid IS NOT DISTINCT FROM t.root_vxid)
         JOIN impact AS root_impact
-          ON root_impact.blocking_pid = t.root_pid AND root_impact.blocking_vxid IS NOT DISTINCT FROM t.root_vxid
+          ON root_impact.blocking_pid = t.root_pid
+         AND root_impact.blocking_vxid IS NOT DISTINCT FROM t.root_vxid
         LEFT JOIN pg_catalog.pg_stat_activity AS a
           ON a.pid = t.pid
         LEFT JOIN pg_catalog.pg_database AS d
           ON d.oid = e.database
         LEFT JOIN pg_catalog.pg_class AS c
-          ON c.oid = e.relation AND (e.database = 0 OR d.datname = pg_catalog.current_database())
+          ON c.oid = e.relation
+         AND (e.database = 0 OR d.datname = pg_catalog.current_database())
         LEFT JOIN pg_catalog.pg_namespace AS n
           ON n.oid = c.relnamespace
        ORDER BY root_impact.blocked_sessions DESC

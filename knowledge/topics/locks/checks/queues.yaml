@@ -21,21 +21,21 @@ columns:
     description: Type of object the sessions are waiting to lock.
   - name: lock_target
     description: Identifiers for the target, with relation names resolved in the connected database.
-  - name: waiting_sessions
-    description: >-
-      Number of sessions waiting to lock the target. A parallel query counts once, not once per
-      worker.
-  - name: oldest_wait_duration
-    description: Time the earliest waiter on this target has been waiting.
-  - name: oldest_wait_duration_ms
-    description: Time the earliest waiter on this target has been waiting in milliseconds.
   - name: requested_modes
     description: >-
       Lock modes the waiting sessions have asked for, strongest first, each with the number of
       sessions asking for it. A single strong request at the head of the queue is what holds up
       everything weaker behind it.
+  - name: waiting_sessions
+    description: >-
+      Number of sessions waiting to lock the target. A parallel query counts once, not once per
+      worker.
   - name: waiting_pids
     description: Backend process IDs of the waiting sessions, ordered by when their wait started.
+  - name: oldest_wait_duration
+    description: Time the earliest waiter on this target has been waiting.
+  - name: oldest_wait_duration_ms
+    description: Time the earliest waiter on this target has been waiting in milliseconds.
 parameters:
   limit:
     type: integer
@@ -65,8 +65,16 @@ sql:
                , l.objid
                , l.objsubid
                , COALESCE(a.leader_pid, l.pid) AS session_pid
-               , ROW(l.locktype, l.database, l.relation, l.page, l.tuple, l.virtualxid,
-                     l.transactionid::text, l.classid, l.objid, l.objsubid)::text AS target_key
+               , ROW(l.locktype
+                   , l.database
+                   , l.relation
+                   , l.page
+                   , l.tuple
+                   , l.virtualxid
+                   , l.transactionid::text
+                   , l.classid
+                   , l.objid
+                   , l.objsubid)::text AS target_key
                , pg_catalog.min(l.waitstart) AS wait_started_at
                -- the strongest mode this session is queued for on this target
                , (pg_catalog.array_agg(l.mode
@@ -120,8 +128,8 @@ sql:
                , objsubid
                , pg_catalog.count(*) AS waiting_sessions
                , CASE WHEN pg_catalog.min(wait_started_at) IS NOT NULL
-                      THEN GREATEST(pg_catalog.statement_timestamp()
-                                    - pg_catalog.min(wait_started_at), interval '0')
+                   THEN GREATEST(pg_catalog.statement_timestamp()
+                                 - pg_catalog.min(wait_started_at), interval '0')
                  END AS oldest_wait_duration
                , pg_catalog.array_agg(session_pid ORDER BY wait_started_at NULLS LAST, session_pid)
                  AS waiting_pids
@@ -141,11 +149,12 @@ sql:
       SELECT d.datname AS database_name
            , q.locktype AS lock_type
            , NULLIF(pg_catalog.concat_ws(', '
-               , CASE WHEN q.database <> 0 AND d.datname IS NULL
-                      THEN 'database OID ' || q.database
+               , CASE WHEN q.database != 0 AND d.datname IS NULL
+                   THEN 'database OID ' || q.database
                  END
-               , CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
-                      ELSE 'relation OID ' || q.relation
+               , CASE WHEN c.oid IS NOT NULL
+                   THEN pg_catalog.format('%I.%I', n.nspname, c.relname)
+                   ELSE 'relation OID ' || q.relation
                  END
                , 'page ' || q.page
                , 'tuple ' || q.tuple
@@ -155,11 +164,11 @@ sql:
                , 'objid ' || q.objid
                , 'objsubid ' || q.objsubid
              ), '') AS lock_target
+           , qm.requested_modes
            , q.waiting_sessions
+           , q.waiting_pids
            , q.oldest_wait_duration
            , (EXTRACT(EPOCH FROM q.oldest_wait_duration) * 1000)::bigint AS oldest_wait_duration_ms
-           , qm.requested_modes
-           , q.waiting_pids
         FROM queues AS q
         JOIN queue_modes AS qm
           ON qm.target_key = q.target_key

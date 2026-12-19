@@ -30,9 +30,14 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 			return fmt.Errorf("walk knowledge catalogue at %q: %w", filename, walkErr)
 		}
 
+		parts := strings.Split(filename, "/")
 		switch {
 		case entry.IsDir():
 			return nil
+		// A topic's base directory holds the composable SQL its checks build on, and holds
+		// nothing else, so both a stray .sql and a non-SQL file in base fail the load.
+		case inBaseDirectory(parts) || strings.HasSuffix(filename, ".sql"):
+			return checkBaseFile(filename, parts)
 		case strings.HasSuffix(filename, ".yml"):
 			return fmt.Errorf("unsupported knowledge document %q: use the .yaml extension", filename)
 		case !strings.HasSuffix(filename, ".yaml"):
@@ -135,34 +140,51 @@ func parseCheck(knowledgeFS fs.FS, filename, topicID, checkID string, content []
 	}
 	for index := range check.SQL {
 		variant := &check.SQL[index]
-		if variant.WithFile == "" {
+		if variant.Base == "" {
 			continue
 		}
-		if err := prependWithFile(knowledgeFS, topicID, variant); err != nil {
+		if err := composeWithBase(knowledgeFS, topicID, variant); err != nil {
 			return Check{}, fmt.Errorf("parse %q: SQL variant %d: %w", filename, index+1, err)
 		}
 	}
 	return check, nil
 }
 
-func prependWithFile(knowledgeFS fs.FS, topicID string, variant *SQLVariant) error {
-	name := variant.WithFile
-	if path.Base(name) != name || path.Ext(name) != ".sql" {
-		return fmt.Errorf("with_file %q must name a .sql file in the topic directory", name)
+func inBaseDirectory(parts []string) bool {
+	return len(parts) > 2 && parts[0] == "topics" && parts[2] == "base"
+}
+
+// checkBaseFile holds the base directory to one purpose, in both directions: composable SQL
+// lives there and only there. A misplaced or misspelled file fails the load rather than being
+// silently ignored or reported as an unexpected check.
+func checkBaseFile(filename string, parts []string) error {
+	if len(parts) == 4 && inBaseDirectory(parts) && path.Ext(parts[3]) == ".sql" {
+		return nil
 	}
+	return fmt.Errorf(
+		"unsupported knowledge document %q: expected topics/<topic>/base/<name>.sql",
+		filename,
+	)
+}
+
+func composeWithBase(knowledgeFS fs.FS, topicID string, variant *SQLVariant) error {
 	if blank(variant.Statement) {
 		return errors.New("statement is required")
 	}
-	filename := path.Join("topics", topicID, name)
+	name := variant.Base
+	if path.Base(name) != name || path.Ext(name) != ".sql" {
+		return fmt.Errorf("base %q must name a .sql file in the topic's base directory", name)
+	}
+	filename := path.Join("topics", topicID, "base", name)
 	content, err := fs.ReadFile(knowledgeFS, filename)
 	if err != nil {
-		return fmt.Errorf("read with_file %q: %w", filename, err)
+		return fmt.Errorf("read base %q: %w", filename, err)
 	}
-	prefix := strings.TrimSpace(string(content))
-	if prefix == "" {
-		return fmt.Errorf("with_file %q is empty", filename)
+	fragment := strings.TrimSpace(string(content))
+	if fragment == "" {
+		return fmt.Errorf("base %q is empty", filename)
 	}
-	variant.Statement = prefix + "\n" + variant.Statement
-	variant.WithFile = ""
+	variant.Statement = fragment + "\n" + variant.Statement
+	variant.Base = ""
 	return nil
 }

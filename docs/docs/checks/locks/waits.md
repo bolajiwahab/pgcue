@@ -34,16 +34,16 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | Backend process ID of the waiting session. For a parallel query this is the leader, because its workers queue on its behalf. |
-| `database_name` | Database to which the session is connected. |
-| `application_name` | Client-supplied application name. |
-| `user_name` | Connected PostgreSQL role. |
-| `client_address` | Client IP address of the session. NULL for a local socket connection. |
 | `lock_type` | Type of object the session is waiting to lock. |
 | `lock_mode` | Requested lock mode. |
 | `lock_target` | Identifiers for the target, with relation names resolved in the connected database. |
 | `wait_started_at` | When the session started waiting for the lock. Briefly NULL for a wait that has only just started. |
 | `wait_duration` | Time the session has been waiting for the lock. |
 | `wait_duration_ms` | Time the session has been waiting for the lock in milliseconds. |
+| `database_name` | Database to which the session is connected. |
+| `application_name` | Client-supplied application name. |
+| `user_name` | Connected PostgreSQL role. |
+| `client_address` | Client IP address of the session. NULL for a local socket connection. |
 | `query` | Statement waiting for a lock. |
 
 

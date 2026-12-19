@@ -36,11 +36,11 @@ Current state at execution time.
 | `database_name` | Database containing the lock target, when applicable. |
 | `lock_type` | Type of object the sessions are waiting to lock. |
 | `lock_target` | Identifiers for the target, with relation names resolved in the connected database. |
+| `requested_modes` | Lock modes the waiting sessions have asked for, strongest first, each with the number of sessions asking for it. A single strong request at the head of the queue is what holds up everything weaker behind it. |
 | `waiting_sessions` | Number of sessions waiting to lock the target. A parallel query counts once, not once per worker. |
+| `waiting_pids` | Backend process IDs of the waiting sessions, ordered by when their wait started. |
 | `oldest_wait_duration` | Time the earliest waiter on this target has been waiting. |
 | `oldest_wait_duration_ms` | Time the earliest waiter on this target has been waiting in milliseconds. |
-| `requested_modes` | Lock modes the waiting sessions have asked for, strongest first, each with the number of sessions asking for it. A single strong request at the head of the queue is what holds up everything weaker behind it. |
-| `waiting_pids` | Backend process IDs of the waiting sessions, ordered by when their wait started. |
 
 
 ## Parameters
