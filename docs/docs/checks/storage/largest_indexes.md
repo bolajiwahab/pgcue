@@ -20,7 +20,7 @@ pgcue run storage.largest_indexes
 
 **Inspect**
 
-- Use storage.table_size to see how much of a table's storage its indexes account for.
+- Use [`storage.table_size`](../storage/table_size.md) to see how much of a table's storage its indexes account for.
 
 
 **Result**

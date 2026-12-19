@@ -1,6 +1,6 @@
 # Running checks
 
-A check's ID is its topic and name, such as `storage.database_size`. Find one in [Checks](checks/index.md), or with `pgcue list` and `pgcue find`.
+A check's ID is its topic and name, such as [`storage.database_size`](checks/storage/database_size.md). Find one in [Checks](checks/index.md), or with `pgcue list` and `pgcue find`.
 
 After reviewing a check's results, use **Related checks** to choose a follow-up based on what you found.
 

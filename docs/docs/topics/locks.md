@@ -2,10 +2,10 @@
 
 # Locks and concurrency
 
-When application calls are timing out, use locks.root_blockers to see the likely roots
-and how many sessions are affected. Use locks.blocking_tree to see the intermediate
-requests and decide where to intervene. Use locks.waits for individual durations and
-locks.queues to find where waiters are piling up.
+When application calls are timing out, use [`locks.root_blockers`](../checks/locks/root_blockers.md) to see the likely roots
+and how many sessions are affected. Use [`locks.blocking_tree`](../checks/locks/blocking_tree.md) to see the intermediate
+requests and decide where to intervene. Use [`locks.waits`](../checks/locks/waits.md) for individual durations and
+[`locks.queues`](../checks/locks/queues.md) to find where waiters are piling up.
 
 A pending ALTER TABLE can block later writes that are compatible with the lock held
 by a long-running reader. The tree helps you see when the migration is the request
@@ -39,5 +39,5 @@ which also controls when it checks for deadlocks.
 | --- | --- |
 | [`locks.blocking_tree`](../checks/locks/blocking_tree.md) | Traces held-lock conflicts and inferred queue dependencies from each root blocker. |
 | [`locks.queues`](../checks/locks/queues.md) | Ranks lock targets by the number of waiting sessions. |
-| [`locks.root_blockers`](../checks/locks/root_blockers.md) | Ranks likely root blockers by the number of sessions waiting behind them. |
+| [`locks.root_blockers`](../checks/locks/root_blockers.md) | Ranks root blockers by the number of sessions waiting behind them. |
 | [`locks.waits`](../checks/locks/waits.md) | Ranks sessions by how long they have been waiting for a lock. |

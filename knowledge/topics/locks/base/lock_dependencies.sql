@@ -95,9 +95,7 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
                , waiting_pid AS related_pid
                , waitstart
             FROM held_blockers
-
            UNION ALL
-
           SELECT waiting_pid
                , target
                , blocking_pid
@@ -125,6 +123,62 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
        AND p.target = w.target
      WHERE w.waitstart IS NOT NULL
 )
+-- Upgrades at the same estimated position keep arrival order, ahead of the original waiter.
+, ordered_waiters AS MATERIALIZED (
+    SELECT w.target
+         , w.locktype
+         , w.database
+         , w.relation
+         , w.session_pid
+         , w.mode
+         , w.conflicts
+         , w.waitstart
+         , w.queue_start
+         , w.held_dependency_pids
+         , pg_catalog.row_number() OVER queue_position AS request_id
+         , pg_catalog.dense_rank() OVER queue_position AS queue_order
+      FROM queue_positions AS w
+    -- Predecessor selection relies on request_id increasing with queue_order.
+    WINDOW queue_position AS (
+           ORDER BY target, queue_start, (queue_start = waitstart), waitstart
+    )
+)
+, previous_by_mode AS (
+    SELECT w.request_id AS waiter_id
+         , pg_catalog.max(w.request_id) FILTER (WHERE w.mode = m.mode) OVER (
+               PARTITION BY w.target, m.mode
+                   ORDER BY w.queue_order
+               RANGE BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+           ) AS predecessor_id
+      FROM ordered_waiters AS w
+     CROSS JOIN lock_modes AS m
+)
+, nearest_by_mode AS MATERIALIZED (
+    SELECT p.waiter_id
+         , p.predecessor_id
+      FROM previous_by_mode AS p
+      JOIN ordered_waiters AS w ON w.request_id = p.waiter_id
+      JOIN ordered_waiters AS q ON q.request_id = p.predecessor_id
+     WHERE q.session_pid != w.session_pid
+       AND q.mode = ANY(w.conflicts)
+       AND q.session_pid != ALL(w.held_dependency_pids)
+)
+-- A predecessor or its predecessor can establish a path that makes another queue link redundant.
+, queue_witnesses AS (
+    SELECT waiter_id
+         , pg_catalog.array_agg(DISTINCT predecessor_id) AS request_ids
+      FROM (
+          SELECT waiter_id, predecessor_id
+            FROM nearest_by_mode
+
+           UNION ALL
+
+          SELECT n.waiter_id, p.predecessor_id
+            FROM nearest_by_mode AS n
+            JOIN nearest_by_mode AS p ON p.waiter_id = n.predecessor_id
+      ) AS witnesses
+     GROUP BY waiter_id
+)
 , queued_blockers AS (
     SELECT w.session_pid AS waiting_pid
          , ahead.session_pid AS blocking_pid
@@ -136,24 +190,32 @@ WITH RECURSIVE lock_modes(mode, rank, conflicts) AS (
          , w.mode AS requested_mode
          , ahead.mode AS blocking_mode
          , w.waitstart
-      FROM queue_positions AS w
-     -- Upgrades at the same estimated position keep arrival order, ahead of the original waiter.
-     -- Held-lock dependencies take precedence over inferred queue links in either direction.
+      FROM ordered_waiters AS w
+      LEFT JOIN queue_witnesses AS proof ON proof.waiter_id = w.request_id
      CROSS JOIN LATERAL (
+          WITH witnesses AS MATERIALIZED (
+              SELECT r.session_pid
+                   , r.mode
+                   , r.queue_order
+                FROM ordered_waiters AS r
+               WHERE r.request_id = ANY(proof.request_ids)
+          )
           SELECT q.session_pid
                , q.mode
-            FROM queue_positions AS q
+            FROM ordered_waiters AS q
            WHERE q.target = w.target
              AND q.session_pid != w.session_pid
              AND q.mode = ANY(w.conflicts)
-             AND (q.queue_start, q.queue_start = q.waitstart, q.waitstart)
-                 < (w.queue_start, w.queue_start = w.waitstart, w.waitstart)
+             AND q.queue_order < w.queue_order
              AND q.session_pid != ALL(w.held_dependency_pids)
-           ORDER BY q.queue_start DESC
-                  , (q.queue_start = q.waitstart) DESC
-                  , q.waitstart DESC
-                  , q.session_pid
-           LIMIT 1
+             AND NOT EXISTS (
+                 SELECT
+                   FROM witnesses AS r
+                  WHERE r.queue_order > q.queue_order
+                    AND r.mode = ANY(q.conflicts)
+                    AND r.session_pid != q.session_pid
+                    AND r.session_pid != ALL(q.held_dependency_pids)
+               )
      ) AS ahead
 )
 , blockers AS (

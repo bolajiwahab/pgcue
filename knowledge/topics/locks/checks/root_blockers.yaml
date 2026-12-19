@@ -1,6 +1,6 @@
 ---
 name: Root blockers
-description: Ranks likely root blockers by the number of sessions waiting behind them.
+description: Ranks root blockers by the number of sessions waiting behind them.
 requires_monitor: true
 result: current
 guidance:
@@ -12,13 +12,12 @@ guidance:
       The roots affecting the most sessions. Use locks.blocking_tree to see the intermediate requests
       and verify the dependencies before acting on a root.
     - >-
-      blocked_applications, which names the callers that are stuck, and blocked_sessions, which
-      counts them.
+      **blocked_applications**, which names the callers that are stuck, and **blocked_sessions**, which
+      counts them, and **blocked_pids**, which lists their process IDs.
     - >-
-      state_age on a root that is idle in a transaction. It shows how long the session has been idle
-      with the transaction still open.
+      **state_age**, which shows how long the session has been idle with the transaction still open.
     - >-
-      cycle_pids, which names the sessions in the chain that are waiting on each other. They hold
+      **cycle_pids**, which names the sessions in the chain that are waiting on each other. They hold
       each other up, so acting on the root alone may not clear the chain.
   related:
     - locks.blocking_tree
@@ -31,7 +30,7 @@ columns:
     description: >-
       Process ID of the root blocker. Zero represents a prepared transaction, and each prepared
       transaction gets its own row, so this alone does not identify a row. Pair it with
-      root_prepared_gid.
+      **root_prepared_gid**.
   - name: root_prepared_gid
     description: Identifier of the prepared transaction at the head of the chain, when applicable.
   - name: cycle_pids
@@ -61,7 +60,7 @@ columns:
       transaction rather than a live session.
   - name: state_age
     description: >-
-      Time the session has spent in its current state. For a session idle in a transaction this is
+      Time the session has spent in its current state. For a session idle in a transaction, this is
       how long it has been holding locks without running anything. NULL for a prepared transaction,
       which has no session state.
   - name: state_age_ms

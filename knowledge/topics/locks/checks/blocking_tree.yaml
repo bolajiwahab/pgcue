@@ -23,7 +23,7 @@ columns:
     description: >-
       Backend process ID of the session, or zero for a prepared transaction. For a parallel
       query this is the leader, because its workers share the leader's locks. A session appears
-      once per blocker, so it can occupy several rows under one root, at the level of each.
+      once per reported blocker, so it can occupy several rows under one root, at the level of each.
   - name: level
     description: >-
       Zero for the root row. Other rows are one level below their direct blocker, using that
@@ -33,7 +33,8 @@ columns:
   - name: blocked_by_pid
     description: >-
       Process ID of a direct blocker. The blocker can hold a conflicting lock or have an inferred
-      conflicting request ahead in the queue. NULL at level zero.
+      conflicting request ahead in the queue. Inferred queue links may be omitted when the chain
+      already represents the dependency. NULL at level zero.
   - name: root_pid
     description: >-
       Process ID of the root blocker at the head of this chain. Zero represents a prepared

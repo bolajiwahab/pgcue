@@ -8,30 +8,30 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 
 | Topic | What it covers |
 | --- | --- |
-{{range .}}| [{{.Name}}]({{topicPath .ID}}) | {{cell .Description}} |
+{{range .}}| [{{.Name}}]({{topicPath .ID}}) | {{.Description | linkChecks "checks/" | cell}} |
 {{end}}{{end}}
 
 {{define "topic"}}{{template "notice"}}# {{.Name}}
 
-{{.Overview}}{{with .KeyConcepts}}
+{{linkChecks "../checks/" .Overview}}{{with .KeyConcepts}}
 
 ## Key concepts
 
-{{range .}}- {{.}}
+{{range .}}- {{linkChecks "../checks/" .}}
 {{end}}{{end}}{{with investigationsForTopic .ID}}
 
 ## Investigations
 
 | Investigation | What it does |
 | --- | --- |
-{{range .}}| [{{cell .Name}}](../investigations/{{.ID}}.md) | {{cell .Description}} |
+{{range .}}| [{{cell .Name}}](../investigations/{{.ID}}.md) | {{.Description | linkChecks "../checks/" | cell}} |
 {{end}}{{end}}{{with checksForTopic .ID}}
 
 ## Checks
 
 | Check | What it does |
 | --- | --- |
-{{range .}}| [`{{.ID}}`](../checks/{{checkPath .ID}}) | {{cell .Description}} |
+{{range .}}| [`{{.ID}}`](../checks/{{checkPath .ID}}) | {{.Description | linkChecks "../checks/" | cell}} |
 {{end}}{{end}}{{end}}
 
 {{define "checks"}}{{template "notice"}}# Checks
@@ -41,11 +41,11 @@ Every check that ships with pgcue, by topic.
 {{range .Topics}}
 ## {{.Name}} { #{{.ID}} }
 
-{{.Description}}
+{{linkChecks "" .Description}}
 
 | Check | What it does |
 | --- | --- |
-{{range $.ChecksForTopic .ID}}| [`{{.ID}}`]({{checkPath .ID}}) | {{cell .Description}} |
+{{range $.ChecksForTopic .ID}}| [`{{.ID}}`]({{checkPath .ID}}) | {{.Description | linkChecks "" | cell}} |
 {{end}}{{end}}{{end}}
 
 {{define "investigations"}}{{template "notice"}}# Investigations
@@ -54,7 +54,7 @@ Every investigation that ships with pgcue. [Running investigations](../running-i
 
 | Investigation | What it does |
 | --- | --- |
-{{range .}}| [`{{.ID}}`]({{.ID}}.md) | {{cell .Description}} |
+{{range .}}| [`{{.ID}}`]({{.ID}}.md) | {{.Description | linkChecks "../checks/" | cell}} |
 {{end}}{{end}}
 
 {{define "check"}}{{template "notice"}}[Topics](../../topics.md) › [{{topicName .TopicID}}](../../{{topicPath .TopicID}})
@@ -64,7 +64,7 @@ Every investigation that ships with pgcue. [Running investigations](../running-i
 
 **What it does**
 
-{{.Description}}
+{{linkChecks "../" .Description}}
 
 ```sh
 {{command .}}
@@ -72,12 +72,12 @@ Every investigation that ships with pgcue. [Running investigations](../running-i
 
 **Use when**
 
-{{range .Guidance.UseWhen}}- {{.}}
+{{range .Guidance.UseWhen}}- {{linkChecks "../" .}}
 {{end}}
 
 **Inspect**
 
-{{range .Guidance.Inspect}}- {{.}}
+{{range .Guidance.Inspect}}- {{linkChecks "../" .}}
 {{end}}
 
 **Result**
@@ -88,14 +88,14 @@ Every investigation that ships with pgcue. [Running investigations](../running-i
 
 | Column | Meaning |
 | --- | --- |
-{{range .Columns}}| `{{.Name}}` | {{cell .Description}} |
+{{range .Columns}}| `{{.Name}}` | {{.Description | linkChecks "../" | cell}} |
 {{end}}{{with .Parameters}}{{$parameters := .}}
 
 ## Parameters
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-{{range $name := parameterNames $parameters}}{{$parameter := index $parameters $name}}| `--{{flag $name}}` | {{$parameter.Type}}{{with $parameter.Minimum}}, minimum {{.}}{{end}}{{if $parameter.Nullable}}, accepts NULL{{end}}{{if $parameter.Required}}, required | None{{else}} | `{{default $parameter.Default}}`{{end}} | {{cell $parameter.Description}} |
+{{range $name := parameterNames $parameters}}{{$parameter := index $parameters $name}}| `--{{flag $name}}` | {{$parameter.Type}}{{with $parameter.Minimum}}, minimum {{.}}{{end}}{{if $parameter.Nullable}}, accepts NULL{{end}}{{if $parameter.Required}}, required | None{{else}} | `{{default $parameter.Default}}`{{end}} | {{$parameter.Description | linkChecks "../" | cell}} |
 {{end}}{{end}}{{if .RequiresMonitor}}
 
 ## Privileges
@@ -122,7 +122,7 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 
 **What it does**
 
-{{.Description}}
+{{linkChecks "../checks/" .Description}}
 
 ```console
 $ pgcue investigate {{.ID}}
@@ -131,7 +131,7 @@ $ pgcue run {{.ID}}
 
 ## Steps
 
-{{range $index, $step := .Steps}}{{stepNumber $index}}. [{{checkName $step.Check}}](../checks/{{checkPath $step.Check}}) `{{$step.Check}}`: {{$step.Reason}}
+{{range $index, $step := .Steps}}{{stepNumber $index}}. [{{checkName $step.Check}}](../checks/{{checkPath $step.Check}}) `{{$step.Check}}`: {{linkChecks "../checks/" $step.Reason}}
 {{end}}
 
 ## Topics

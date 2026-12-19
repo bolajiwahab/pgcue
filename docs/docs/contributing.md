@@ -24,7 +24,7 @@ make build
 
 ## Add a check
 
-A check is one YAML file, and its path sets its ID. Use the bundled `activity.idle_transactions` check in `knowledge/topics/activity/checks/idle_transactions.yaml` as a model for a new check.
+A check is one YAML file, and its path sets its ID. Use the bundled [`activity.idle_transactions`](checks/activity/idle_transactions.md) check in `knowledge/topics/activity/checks/idle_transactions.yaml` as a model for a new check.
 
 ```yaml
 ---

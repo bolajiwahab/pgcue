@@ -25,7 +25,7 @@ Blocking sessions, lock wait times, and queues.
 | --- | --- |
 | [`locks.blocking_tree`](locks/blocking_tree.md) | Traces held-lock conflicts and inferred queue dependencies from each root blocker. |
 | [`locks.queues`](locks/queues.md) | Ranks lock targets by the number of waiting sessions. |
-| [`locks.root_blockers`](locks/root_blockers.md) | Ranks likely root blockers by the number of sessions waiting behind them. |
+| [`locks.root_blockers`](locks/root_blockers.md) | Ranks root blockers by the number of sessions waiting behind them. |
 | [`locks.waits`](locks/waits.md) | Ranks sessions by how long they have been waiting for a lock. |
 
 ## Statements { #statements }

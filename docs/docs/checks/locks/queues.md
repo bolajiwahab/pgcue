@@ -22,7 +22,7 @@ pgcue run locks.queues
 **Inspect**
 
 - Targets with many waiters or a long wait.
-- Use locks.root_blockers and locks.blocking_tree to see how blockers contribute to the queue.
+- Use [`locks.root_blockers`](../locks/root_blockers.md) and [`locks.blocking_tree`](../locks/blocking_tree.md) to see how blockers contribute to the queue.
 
 
 **Result**

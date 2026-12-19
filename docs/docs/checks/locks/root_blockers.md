@@ -7,7 +7,7 @@
 
 **What it does**
 
-Ranks likely root blockers by the number of sessions waiting behind them.
+Ranks root blockers by the number of sessions waiting behind them.
 
 ```sh
 pgcue run locks.root_blockers
@@ -21,10 +21,10 @@ pgcue run locks.root_blockers
 
 **Inspect**
 
-- The roots affecting the most sessions. Use locks.blocking_tree to see the intermediate requests and verify the dependencies before acting on a root.
-- blocked_applications, which names the callers that are stuck, and blocked_sessions, which counts them.
-- state_age on a root that is idle in a transaction. It shows how long the session has been idle with the transaction still open.
-- cycle_pids, which names the sessions in the chain that are waiting on each other. They hold each other up, so acting on the root alone may not clear the chain.
+- The roots affecting the most sessions. Use [`locks.blocking_tree`](../locks/blocking_tree.md) to see the intermediate requests and verify the dependencies before acting on a root.
+- **blocked_applications**, which names the callers that are stuck, and **blocked_sessions**, which counts them, and **blocked_pids**, which lists their process IDs.
+- **state_age**, which shows how long the session has been idle with the transaction still open.
+- **cycle_pids**, which names the sessions in the chain that are waiting on each other. They hold each other up, so acting on the root alone may not clear the chain.
 
 
 **Result**
@@ -35,7 +35,7 @@ Current state at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `root_pid` | Process ID of the root blocker. Zero represents a prepared transaction, and each prepared transaction gets its own row, so this alone does not identify a row. Pair it with root_prepared_gid. |
+| `root_pid` | Process ID of the root blocker. Zero represents a prepared transaction, and each prepared transaction gets its own row, so this alone does not identify a row. Pair it with **root_prepared_gid**. |
 | `root_prepared_gid` | Identifier of the prepared transaction at the head of the chain, when applicable. |
 | `cycle_pids` | Sessions anywhere in this chain that are waiting on each other, including the root when it is one of them. NULL when no session in the chain is in a circular wait. Where two circular waits share a session the list covers both, so releasing one of these sessions does not always free the others. |
 | `blocked_sessions` | Number of sessions stuck behind this one, counting the whole chain beneath it. A session waiting on more than one root is counted under each of them, so totals can overlap between rows and releasing the first row may not free everything it lists. |
@@ -43,7 +43,7 @@ Current state at execution time.
 | `blocked_pids` | Process IDs of the stuck sessions counted by blocked_sessions. |
 | `lock_targets` | Tables and indexes the stuck sessions are waiting on, resolved only in the connected database. Empty when every wait is on something other than a relation. |
 | `state` | Current state of the session, or "prepared transaction" when the blocker is a prepared transaction rather than a live session. |
-| `state_age` | Time the session has spent in its current state. For a session idle in a transaction this is how long it has been holding locks without running anything. NULL for a prepared transaction, which has no session state. |
+| `state_age` | Time the session has spent in its current state. For a session idle in a transaction, this is how long it has been holding locks without running anything. NULL for a prepared transaction, which has no session state. |
 | `state_age_ms` | Time the session has spent in its current state in milliseconds. NULL for a prepared transaction. |
 | `transaction_age` | Time the session has had a transaction open, which is how long it has been able to hold locks. For a prepared transaction, the time since it was prepared. |
 | `transaction_age_ms` | Time the session has had a transaction open in milliseconds. For a prepared transaction, the time since it was prepared. |

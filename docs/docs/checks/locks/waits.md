@@ -22,7 +22,7 @@ pgcue run locks.waits
 **Inspect**
 
 - The longest waits and the queries affected.
-- Use locks.root_blockers and locks.blocking_tree to investigate the sessions holding up the waiters.
+- Use [`locks.root_blockers`](../locks/root_blockers.md) and [`locks.blocking_tree`](../locks/blocking_tree.md) to investigate the sessions holding up the waiters.
 
 
 **Result**

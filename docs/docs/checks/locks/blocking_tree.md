@@ -32,13 +32,13 @@ Current state at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `pid` | Backend process ID of the session, or zero for a prepared transaction. For a parallel query this is the leader, because its workers share the leader's locks. A session appears once per blocker, so it can occupy several rows under one root, at the level of each. |
+| `pid` | Backend process ID of the session, or zero for a prepared transaction. For a parallel query this is the leader, because its workers share the leader's locks. A session appears once per reported blocker, so it can occupy several rows under one root, at the level of each. |
 | `level` | Zero for the root row. Other rows are one level below their direct blocker, using that blocker's shortest distance from the root. A circular wait closes the chain by repeating a session that already appeared, one level deeper, so the loop is visible and the chain ends there rather than running on. |
-| `blocked_by_pid` | Process ID of a direct blocker. The blocker can hold a conflicting lock or have an inferred conflicting request ahead in the queue. NULL at level zero. |
+| `blocked_by_pid` | Process ID of a direct blocker. The blocker can hold a conflicting lock or have an inferred conflicting request ahead in the queue. Inferred queue links may be omitted when the chain already represents the dependency. NULL at level zero. |
 | `root_pid` | Process ID of the root blocker at the head of this chain. Zero represents a prepared transaction, and each one heads its own chain, so pair this with root_prepared_gid to tell those chains apart. |
 | `root_prepared_gid` | Identifier of the prepared transaction at the head of the chain, when applicable. |
 | `cycle_pids` | Sessions waiting on each other along with this one, including this session. NULL when this session is not in a circular wait. Where two circular waits share a session the list covers both, so releasing one of these sessions does not always free the others. |
-| `blocked_sessions` | Distinct sessions held up by this one, counted across every chain it appears in rather than this root alone, so totals can overlap between rows. Sessions reached through more than one path are counted once. At level zero this equals blocked_sessions in locks.root_blockers. |
+| `blocked_sessions` | Distinct sessions held up by this one, counted across every chain it appears in rather than this root alone, so totals can overlap between rows. Sessions reached through more than one path are counted once. At level zero this equals blocked_sessions in [`locks.root_blockers`](../locks/root_blockers.md). |
 | `lock_type` | Type of object this session is waiting to lock. NULL at level zero. |
 | `lock_target` | Table or index the lock is on, resolved only in the connected database. NULL when the wait is not on a relation, such as a wait on another transaction. |
 | `requested_lock_mode` | Lock mode this session is waiting for. NULL at level zero. |
