@@ -69,6 +69,72 @@ func TestLoadCatalogueDerivesIDsFromPaths(t *testing.T) {
 	require.Equal(t, "activity", check.TopicID)
 }
 
+func TestLoadCatalogueComposesWithBase(t *testing.T) {
+	const base = "WITH counted AS (SELECT 1 AS count)"
+	const statement = "SELECT count FROM counted"
+	for _, test := range []struct {
+		name, file, statement, base, wantError string
+	}{
+		{"base SQL", "counts.sql", statement, base, ""},
+		{"a list of bases", "[counts.sql]", statement, base, "cannot unmarshal !!seq into string"},
+		{
+			"outside the base directory", "../counts.sql", statement, base,
+			"must name a .sql file in the topic's base directory",
+		},
+		{"missing statement", "counts.sql", "", base, "statement is required"},
+		{"missing file", "missing.sql", statement, base, `read base "topics/activity/base/missing.sql"`},
+		{"empty file", "counts.sql", statement, "", `base "topics/activity/base/counts.sql" is empty`},
+		{
+			"invalid base parameter", "counts.sql", statement, "WITH counted AS (SELECT @unknown AS count)",
+			`SQL references undeclared parameter "unknown"`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			content := testKnowledgeFS()
+			content["topics/activity/base/counts.sql"] = &fstest.MapFile{Data: []byte(test.base + "\n")}
+			content["topics/activity/checks/connections.yaml"].Data = []byte(strings.Replace(
+				checkYAML, "    statement: SELECT 1 AS count",
+				"    base: "+test.file+"\n    statement: "+test.statement, 1,
+			))
+
+			c, err := loadCatalogue(content)
+			if test.wantError != "" {
+				require.ErrorContains(t, err, test.wantError)
+				return
+			}
+			require.NoError(t, err)
+			check, exists := c.GetCheck("activity.connections")
+			require.True(t, exists)
+			require.Equal(t, base+"\n"+statement, check.SQL[0].Statement)
+		})
+	}
+}
+
+// The base directory holds composable SQL and nothing else, so a .sql file outside it and a
+// non-SQL file inside it are both rejected.
+func TestLoadCatalogueRejectsMisplacedBaseFiles(t *testing.T) {
+	for _, filename := range []string{
+		"topics/activity/counts.sql",
+		"topics/activity/checks/counts.sql",
+		"topics/activity/base/nested/counts.sql",
+		"counts.sql",
+		"topics/activity/base/counts.yaml",
+		"topics/activity/base/counts.yml",
+		"topics/activity/base/notes.md",
+	} {
+		t.Run(filename, func(t *testing.T) {
+			content := testKnowledgeFS()
+			content[filename] = &fstest.MapFile{Data: []byte("SELECT 1 AS count\n")}
+
+			_, err := loadCatalogue(content)
+			require.EqualError(t, err, fmt.Sprintf(
+				"unsupported knowledge document %q: expected topics/<topic>/base/<name>.sql",
+				filename,
+			))
+		})
+	}
+}
+
 func TestLoadCatalogueRejectsYMLExtension(t *testing.T) {
 	content := testKnowledgeFS()
 	content["topics/activity/checks/sessions.yml"] = &fstest.MapFile{Data: []byte(checkYAML)}
