@@ -24,9 +24,8 @@ columns:
     description: Identifiers for the target, with relation names resolved in the connected database.
   - name: requested_modes
     description: >-
-      Lock modes the waiting sessions have asked for, strongest first, each with the number of
-      sessions asking for it. A single strong request at the head of the queue is what holds up
-      everything weaker behind it.
+      Lock modes requested by waiting sessions, ordered from strongest to weakest, with the number
+      of sessions requesting each.
   - name: waiting_sessions
     description: >-
       Number of sessions waiting to lock the target. A parallel query counts once, not once per
