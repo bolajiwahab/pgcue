@@ -20,7 +20,7 @@ pgcue run locks.blocking_tree
 
 **Inspect**
 
-- blocked_by_pid identifies the blocker on each row. A session with multiple blockers can appear more than once under the same root.
+- **blocked_by_pid** identifies the blocker on each row. A session with multiple blockers can appear more than once under the same root.
 - Pending requests that hold up later traffic, and the number of sessions affected by each request.
 
 
