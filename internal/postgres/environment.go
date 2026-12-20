@@ -31,8 +31,8 @@ SELECT server_major_version
 const extensionLookupSQL = `
 SELECT e.extversion
      , n.nspname
-  FROM pg_catalog.pg_extension AS e
- INNER JOIN pg_catalog.pg_namespace AS n
+  FROM pg_catalog.pg_namespace AS n
+  JOIN pg_catalog.pg_extension AS e
     ON n.oid = e.extnamespace
  WHERE e.extname = $1;`
 

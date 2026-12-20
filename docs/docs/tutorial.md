@@ -106,7 +106,7 @@ Optional extensions
   ! pg_stat_statements is not installed; unavailable: statements.top
 ```
 
-The missing extension affects `statements.top`. The connection and transaction checks can still run. See [Connecting](connecting.md) for role and extension requirements.
+The missing extension affects [`statements.top`](checks/statements/top.md). The connection and transaction checks can still run. See [Connecting](connecting.md) for role and extension requirements.
 
 ## Investigate
 
@@ -125,10 +125,10 @@ Run this check? [r]un, [d]escribe, [s]kip, [b]ack, [q]uit (r):
 
 Press Enter to run each step and accept its default parameters. Look at these results in order:
 
-1. `activity.connection_capacity` shows how many slots are free after accounting for reserved slots. If plenty are available, check the application pool or the connection limits for its role and database.
-2. `activity.connections` ranks applications and database roles by client connections. A high `idle_in_transaction` count for `checkout-worker` points to connections held by open transactions.
-3. `activity.idle_transactions` lists sessions that have been idle inside a transaction for at least five minutes by default.
-4. `activity.long_transactions` lists transactions that have been open for at least five minutes by default, including transactions that are still active.
+1. [`activity.connection_capacity`](checks/activity/connection_capacity.md) shows how many slots are free after accounting for reserved slots. If plenty are available, check the application pool or the connection limits for its role and database.
+2. [`activity.connections`](checks/activity/connections.md) ranks applications and database roles by client connections. A high `idle_in_transaction` count for `checkout-worker` points to connections held by open transactions.
+3. [`activity.idle_transactions`](checks/activity/idle_transactions.md) lists sessions that have been idle inside a transaction for at least five minutes by default.
+4. [`activity.long_transactions`](checks/activity/long_transactions.md) lists transactions that have been open for at least five minutes by default, including transactions that are still active.
 
 If one application holds many connections, check whether they come mostly from one client address.
 
@@ -138,7 +138,7 @@ $ pgcue run activity.connections_by_client --application-name checkout-worker
 
 ## Inspect idle transactions
 
-If the connection breakdown shows idle transactions and `activity.idle_transactions` returns no rows, try a lower threshold:
+If the connection breakdown shows idle transactions and [`activity.idle_transactions`](checks/activity/idle_transactions.md) returns no rows, try a lower threshold:
 
 ```console
 $ pgcue run activity.idle_transactions --minimum-duration 30s

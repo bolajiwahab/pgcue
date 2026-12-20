@@ -20,7 +20,7 @@ pgcue run storage.largest_tables
 
 **Inspect**
 
-- The largest entries. Use storage.table_size to see the split between table and index storage.
+- The largest entries. Use [`storage.table_size`](../storage/table_size.md) to see the split between table and index storage.
 
 
 **Result**

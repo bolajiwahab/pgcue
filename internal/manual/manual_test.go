@@ -89,6 +89,10 @@ Parameters:
 `, out.String())
 }
 
+func TestFormatDefault(t *testing.T) {
+	require.Equal(t, `""`, FormatDefault(""))
+}
+
 func TestCheckManualWithoutRelatedOrParameters(t *testing.T) {
 	check := testCheck()
 	check.Guidance.Related = nil

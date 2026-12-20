@@ -33,15 +33,11 @@ Some checks may return incomplete results or fail with a permission error when m
 GRANT pg_monitor TO monitor;
 ```
 
-For `storage.database_size` and `storage.largest_databases`, the role needs `CONNECT` on each measured database or the privileges of `pg_read_all_stats`.
-
-For `storage.cluster_size`, `pg_read_all_stats` gives access to all tablespace sizes. `pg_monitor` includes those privileges.
-
 ## Optional extensions
 
 | Extension | Needed by |
 | --- | --- |
-| `pg_stat_statements` | `statements.top` |
+| `pg_stat_statements` | [`statements.top`](checks/statements/top.md) |
 
 Create `pg_stat_statements` in the database pgcue connects to. It must also be in `shared_preload_libraries`, which needs a restart.
 

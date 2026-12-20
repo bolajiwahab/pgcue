@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -29,9 +30,14 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 			return fmt.Errorf("walk knowledge catalogue at %q: %w", filename, walkErr)
 		}
 
+		parts := strings.Split(filename, "/")
 		switch {
 		case entry.IsDir():
 			return nil
+		// A topic's base directory holds the composable SQL its checks build on, and holds
+		// nothing else, so both a stray .sql and a non-SQL file in base fail the load.
+		case inBaseDirectory(parts) || strings.HasSuffix(filename, ".sql"):
+			return checkBaseFile(filename, parts)
 		case strings.HasSuffix(filename, ".yml"):
 			return fmt.Errorf("unsupported knowledge document %q: use the .yaml extension", filename)
 		case !strings.HasSuffix(filename, ".yaml"):
@@ -43,7 +49,7 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 			return fmt.Errorf("read knowledge catalogue at %q: %w", filename, err)
 		}
 
-		return documents.add(filename, content)
+		return documents.add(knowledgeFS, filename, content)
 	})
 	if err != nil {
 		return nil, err
@@ -51,7 +57,7 @@ func loadCatalogue(knowledgeFS fs.FS) (*Catalogue, error) {
 	return NewCatalogue(documents.topics, documents.checks, documents.investigations)
 }
 
-func (documents *catalogueDocuments) add(filename string, content []byte) error {
+func (documents *catalogueDocuments) add(knowledgeFS fs.FS, filename string, content []byte) error {
 	parts := strings.Split(filename, "/")
 	switch {
 	case len(parts) == 2 && parts[0] == "investigations":
@@ -61,7 +67,7 @@ func (documents *catalogueDocuments) add(filename string, content []byte) error 
 		}
 		documents.investigations = append(documents.investigations, investigation)
 	case len(parts) == 4 && parts[0] == "topics" && parts[2] == "checks":
-		check, err := parseCheck(filename, parts[1], strings.TrimSuffix(parts[3], ".yaml"), content)
+		check, err := parseCheck(knowledgeFS, filename, parts[1], strings.TrimSuffix(parts[3], ".yaml"), content)
 		if err != nil {
 			return err
 		}
@@ -127,10 +133,58 @@ func parseInvestigation(filename, investigationID string, content []byte) (Inves
 	return investigation, nil
 }
 
-func parseCheck(filename, topicID, checkID string, content []byte) (Check, error) {
+func parseCheck(knowledgeFS fs.FS, filename, topicID, checkID string, content []byte) (Check, error) {
 	check := Check{ID: topicID + "." + checkID, TopicID: topicID}
 	if err := decodeYAML(filename, content, &check); err != nil {
 		return Check{}, err
 	}
+	for index := range check.SQL {
+		variant := &check.SQL[index]
+		if variant.Base == "" {
+			continue
+		}
+		if err := composeWithBase(knowledgeFS, topicID, variant); err != nil {
+			return Check{}, fmt.Errorf("parse %q: SQL variant %d: %w", filename, index+1, err)
+		}
+	}
 	return check, nil
+}
+
+func inBaseDirectory(parts []string) bool {
+	return len(parts) > 2 && parts[0] == "topics" && parts[2] == "base"
+}
+
+// checkBaseFile holds the base directory to one purpose, in both directions: composable SQL
+// lives there and only there. A misplaced or misspelled file fails the load rather than being
+// silently ignored or reported as an unexpected check.
+func checkBaseFile(filename string, parts []string) error {
+	if len(parts) == 4 && inBaseDirectory(parts) && path.Ext(parts[3]) == ".sql" {
+		return nil
+	}
+	return fmt.Errorf(
+		"unsupported knowledge document %q: expected topics/<topic>/base/<name>.sql",
+		filename,
+	)
+}
+
+func composeWithBase(knowledgeFS fs.FS, topicID string, variant *SQLVariant) error {
+	if blank(variant.Statement) {
+		return errors.New("statement is required")
+	}
+	name := variant.Base
+	if path.Base(name) != name || path.Ext(name) != ".sql" {
+		return fmt.Errorf("base %q must name a .sql file in the topic's base directory", name)
+	}
+	filename := path.Join("topics", topicID, "base", name)
+	content, err := fs.ReadFile(knowledgeFS, filename)
+	if err != nil {
+		return fmt.Errorf("read base %q: %w", filename, err)
+	}
+	fragment := strings.TrimSpace(string(content))
+	if fragment == "" {
+		return fmt.Errorf("base %q is empty", filename)
+	}
+	variant.Statement = fragment + "\n" + variant.Statement
+	variant.Base = ""
+	return nil
 }

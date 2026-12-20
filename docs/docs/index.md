@@ -40,7 +40,7 @@ orders         12 GB  12884901888
 
 - PostgreSQL 14 or later.
 - A role that can connect. Membership of `pg_monitor` is recommended, so that results are complete.
-- Optionally, `pg_stat_statements` for `statements.top`.
+- Optionally, `pg_stat_statements` for [`statements.top`](checks/statements/top.md).
 
 ## Start here
 
