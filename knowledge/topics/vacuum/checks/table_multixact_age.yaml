@@ -1,0 +1,163 @@
+---
+name: Table multixact ID age
+description: Ranks tables by multixact ID age against their freeze and failsafe thresholds.
+result: snapshot
+guidance:
+  use_when:
+    - A database has a high multixact ID age and you want to find the tables holding it back.
+    - >-
+      Autovacuum frequently runs to prevent wraparound on tables where concurrent transactions lock
+      the same rows, for example when foreign key checks reference the same parent row.
+  inspect:
+    - >-
+      Tables closest to or above their freeze threshold, and their size, which shows how much a
+      freezing vacuum may have to read.
+    - >-
+      Rows where toast is true. They describe the table's TOAST storage, where large values are
+      kept, and vacuuming the table vacuums its TOAST storage too.
+    - >-
+      Rows where temporary is true. Autovacuum cannot vacuum a temporary table. Only the session that
+      created it can vacuum or drop it, so end that session if the table is holding back freezing.
+    - Recent vacuums.
+  related:
+    - vacuum.database_multixact_age
+    - vacuum.multixact_members
+    - vacuum.table_xid_age
+    - vacuum.horizon_holders
+columns:
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: >-
+      Table, individual partition, or materialized view. For TOAST storage, the table it belongs to.
+  - name: toast
+    description: Whether the row describes the table's TOAST storage rather than the table itself.
+  - name: temporary
+    description: Whether the table is temporary. Autovacuum cannot vacuum temporary tables.
+  - name: multixact_age
+    description: >-
+      Age of the oldest multixact ID in the table, counted in multixact IDs assigned since. A multixact
+      ID is assigned when several transactions lock the same row, for example through foreign key
+      checks or SELECT FOR SHARE.
+  - name: aggressive_vacuum_threshold
+    description: >-
+      Configured age threshold for an aggressive scan, capped at 95% of the server's configured
+      freeze threshold. Member storage pressure can lower this threshold further.
+  - name: freeze_threshold
+    description: >-
+      Configured threshold for forced freezing, including table overrides. PostgreSQL may lower it
+      as member storage grows. See vacuum.multixact_members from PostgreSQL 19.
+  - name: freeze_threshold_percent
+    description: Multixact ID age as a percentage of the configured freeze threshold.
+  - name: failsafe_threshold
+    description: >-
+      Multixact ID age at which vacuum switches to emergency mode on this table to finish freezing
+      before wraparound: it stops throttling itself and skips index cleanup. Set by
+      vacuum_multixact_failsafe_age, and never less than 105% of the server's freeze threshold.
+  - name: heap_size
+    description: >-
+      Human-readable size of the heap, where the table's ordinary row data is stored. For TOAST storage,
+      the size of the TOAST data.
+  - name: heap_bytes
+    description: Size in bytes of the heap, or of the TOAST data for TOAST storage.
+  - name: last_vacuum
+    description: Most recent manual vacuum, when recorded in the statistics.
+  - name: last_autovacuum
+    description: Most recent autovacuum, when recorded in the statistics.
+parameters:
+  schema:
+    type: string
+    default: null
+    description: Schema to inspect. Omit to include all schemas.
+  table:
+    type: string
+    default: null
+    description: Table to inspect, including its TOAST storage. Omit to include all tables.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of rows to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH settings AS (
+          SELECT pg_catalog.current_setting('autovacuum_multixact_freeze_max_age')::bigint AS freeze_max_age
+               , pg_catalog.current_setting('vacuum_multixact_failsafe_age')::bigint AS failsafe_age
+               -- Autovacuum uses zero for vacuum_multixact_freeze_table_age in template databases
+               -- and in databases that do not allow connections.
+               , CASE WHEN d.datistemplate OR NOT d.datallowconn
+                   THEN 0
+                   ELSE pg_catalog.current_setting('vacuum_multixact_freeze_table_age')::bigint
+                 END AS freeze_table_age
+            FROM pg_catalog.pg_database AS d
+           WHERE d.datname = pg_catalog.current_database()
+      )
+      , relations AS (
+          SELECT c.oid
+               , COALESCE(tn.nspname, n.nspname) AS schema_name
+               , COALESCE(t.relname, c.relname) AS table_name
+               , c.relkind = 't' AS toast
+               , c.relpersistence = 't' AS temporary
+               , pg_catalog.mxid_age(c.relminmxid) AS multixact_age
+               , COALESCE(c.reloptions, t.reloptions) AS reloptions
+            FROM pg_catalog.pg_namespace AS n
+            JOIN pg_catalog.pg_class AS c
+              ON c.relnamespace = n.oid
+            LEFT JOIN pg_catalog.pg_class AS t
+              ON c.relkind = 't'
+             AND t.reltoastrelid = c.oid
+            LEFT JOIN pg_catalog.pg_namespace AS tn
+              ON tn.oid = t.relnamespace
+           WHERE c.relkind IN ('r', 'm', 't')
+      )
+      , thresholds AS (
+          SELECT r.oid
+               , r.schema_name
+               , r.table_name
+               , r.toast
+               , r.temporary
+               , r.multixact_age
+               , LEAST(
+                     COALESCE(o.freeze_table_age, s.freeze_table_age)
+                   , pg_catalog.floor(0.95 * s.freeze_max_age)::bigint) AS aggressive_vacuum_threshold
+               , LEAST(s.freeze_max_age, o.freeze_max_age) AS freeze_threshold
+               , GREATEST(s.failsafe_age, pg_catalog.floor(1.05 * s.freeze_max_age)::bigint) AS failsafe_threshold
+            FROM relations AS r
+           CROSS JOIN settings AS s
+           CROSS JOIN LATERAL (
+                 SELECT pg_catalog.max(option_value::bigint) FILTER (
+                            WHERE option_name = 'autovacuum_multixact_freeze_table_age'
+                        ) AS freeze_table_age
+                      , pg_catalog.max(option_value::bigint) FILTER (
+                            WHERE option_name = 'autovacuum_multixact_freeze_max_age'
+                        ) AS freeze_max_age
+                   FROM pg_catalog.pg_options_to_table(r.reloptions)
+                 ) AS o
+           WHERE r.schema_name = COALESCE(@schema, r.schema_name)
+             AND r.table_name = COALESCE(@table, r.table_name)
+      )
+      SELECT t.schema_name
+           , t.table_name
+           , t.toast
+           , t.temporary
+           , t.multixact_age
+           , t.aggressive_vacuum_threshold
+           , t.freeze_threshold
+           , pg_catalog.round(100.0 * t.multixact_age / t.freeze_threshold, 2) AS freeze_threshold_percent
+           , t.failsafe_threshold
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_relation_size(t.oid)) AS heap_size
+           , pg_catalog.pg_relation_size(t.oid) AS heap_bytes
+           , st.last_vacuum
+           , st.last_autovacuum
+        FROM thresholds AS t
+        LEFT JOIN pg_catalog.pg_stat_all_tables AS st
+          ON st.relid = t.oid
+       ORDER BY freeze_threshold_percent DESC
+              , t.multixact_age DESC
+              , t.schema_name
+              , t.table_name
+              , t.toast
+       LIMIT @limit;

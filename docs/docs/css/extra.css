@@ -1,11 +1,24 @@
+@media screen and (min-width: 76.25em) {
+    .md-grid {
+        max-width: min(80rem, calc(100% - 4rem));
+    }
+}
+
+.md-sidebar--secondary {
+    width: 10rem;
+}
+
 table th, table td {
     background: rgba(131, 122, 122, 0.051);
     min-width: 180px;
 }
 
-.md-typeset .check-breadcrumb {
-  margin: 0 0 0.75em;
-  font-size: 0.85em;
+table th:first-child, table td:first-child {
+    min-width: 220px;
+}
+
+table td:first-child code {
+    white-space: nowrap;
 }
 
 .md-typeset .tagline {

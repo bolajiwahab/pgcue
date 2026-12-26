@@ -15,7 +15,7 @@ guidance:
     - storage.largest_databases
 columns:
   - name: tablespace_name
-    description: Tablespace represented by the row.
+    description: Tablespace whose storage is measured.
   - name: location
     description: >-
       Directory the tablespace is stored in. The built-in pg_default and pg_global tablespaces

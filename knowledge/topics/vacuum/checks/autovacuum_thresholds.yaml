@@ -1,0 +1,146 @@
+---
+name: Tables exceeding autovacuum thresholds
+description: Identifies tables with dead tuples or inserts beyond their configured vacuum thresholds.
+result: snapshot
+guidance:
+  use_when:
+    - Dead tuples are accumulating and you want to understand which tables are due for vacuum.
+    - Insert-heavy tables appear to be missed by autovacuum.
+  inspect:
+    - >-
+      The tables furthest past their thresholds, relative to the threshold. Being just past it is
+      normal, because autovacuum processes the table on a later pass.
+    - Whether regular autovacuum is enabled and when the table was last vacuumed.
+    - >-
+      Rows where toast is true. They describe the table's TOAST storage, where large values are kept,
+      which autovacuum checks separately from the table.
+  related:
+    - vacuum.horizon_holders
+    - vacuum.table_xid_age
+    - activity.long_transactions
+columns:
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: >-
+      Table, individual partition, or materialized view. For TOAST storage, the table it belongs to.
+  - name: toast
+    description: Whether the row describes the table's TOAST storage rather than the table itself.
+  - name: dead_tuples
+    description: Estimated number of dead tuples, the old row versions left behind by updates and deletes.
+  - name: dead_tuple_threshold
+    description: >-
+      Number of dead tuples above which autovacuum vacuums the table, based on the estimated row count.
+      From PostgreSQL 18 it is capped by autovacuum_vacuum_max_threshold.
+  - name: inserts_since_vacuum
+    description: Estimated number of rows inserted since the last vacuum.
+  - name: insert_threshold
+    description: >-
+      Number of inserts above which autovacuum vacuums the table. From PostgreSQL 18 it is scaled down by
+      the share of the table already frozen. NULL when insert-triggered vacuum is disabled.
+  - name: autovacuum_enabled
+    description: Whether regular autovacuum and statistics collection are enabled by the server and table settings.
+  - name: last_vacuum
+    description: Most recent manual vacuum, when recorded in the statistics.
+  - name: last_autovacuum
+    description: Most recent autovacuum, when recorded in the statistics.
+parameters:
+  schema:
+    type: string
+    default: null
+    description: Schema to inspect. Omit to include all user schemas.
+  table:
+    type: string
+    default: null
+    description: Table to inspect, including its TOAST storage. Omit to include all tables.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of rows to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    base: autovacuum_thresholds.sql
+    statement: |
+      , thresholds AS (
+          SELECT schema_name
+               , table_name
+               , toast
+               , dead_tuples
+               , dead_tuple_threshold
+               , inserts_since_vacuum
+               , CASE WHEN insert_base_threshold >= 0
+                   THEN pg_catalog.floor(insert_base_threshold + insert_scale_factor * estimated_rows)::bigint
+                 END AS insert_threshold
+               , autovacuum_enabled
+               , last_vacuum
+               , last_autovacuum
+            FROM table_thresholds
+      )
+      SELECT schema_name
+           , table_name
+           , toast
+           , dead_tuples
+           , dead_tuple_threshold
+           , inserts_since_vacuum
+           , insert_threshold
+           , autovacuum_enabled
+           , last_vacuum
+           , last_autovacuum
+        FROM thresholds
+       WHERE dead_tuples > dead_tuple_threshold
+          OR inserts_since_vacuum > insert_threshold
+       -- Adding one avoids division by zero.
+       ORDER BY GREATEST(dead_tuples::numeric / (dead_tuple_threshold + 1)
+                       , inserts_since_vacuum::numeric / (insert_threshold + 1)) DESC
+              , schema_name
+              , table_name
+              , toast
+       LIMIT @limit;
+  - requires:
+      postgresql: "18"
+    base: autovacuum_thresholds.sql
+    statement: |
+      , thresholds AS (
+          SELECT t.schema_name
+               , t.table_name
+               , t.toast
+               , t.dead_tuples
+               , t.dead_tuple_threshold
+               , t.inserts_since_vacuum
+               , CASE WHEN t.insert_base_threshold >= 0
+                   THEN pg_catalog.floor(t.insert_base_threshold + t.insert_scale_factor * t.estimated_rows *
+                        CASE WHEN c.relpages > 0 AND c.relallfrozen > 0
+                          THEN 1 - LEAST(c.relallfrozen, c.relpages)::numeric / c.relpages
+                          ELSE 1
+                        END)::bigint
+                 END AS insert_threshold
+               , t.autovacuum_enabled
+               , t.last_vacuum
+               , t.last_autovacuum
+            FROM table_thresholds AS t
+            JOIN pg_catalog.pg_class AS c
+              ON c.oid = t.oid
+      )
+      SELECT schema_name
+           , table_name
+           , toast
+           , dead_tuples
+           , dead_tuple_threshold
+           , inserts_since_vacuum
+           , insert_threshold
+           , autovacuum_enabled
+           , last_vacuum
+           , last_autovacuum
+        FROM thresholds
+       WHERE dead_tuples > dead_tuple_threshold
+          OR inserts_since_vacuum > insert_threshold
+       -- Adding one avoids division by zero.
+       ORDER BY GREATEST(dead_tuples::numeric / (dead_tuple_threshold + 1)
+                       , inserts_since_vacuum::numeric / (insert_threshold + 1)) DESC
+              , schema_name
+              , table_name
+              , toast
+       LIMIT @limit;

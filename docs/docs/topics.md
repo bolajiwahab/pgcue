@@ -8,6 +8,8 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | --- | --- |
 | [Database activity](topics/activity.md) | Connections, sessions, transactions, and backend activities. |
 | [Locks and concurrency](topics/locks.md) | Blocking sessions, lock wait times, and queues. |
+| [Replication](topics/replication.md) | Replication slots, connected standbys, replay on a standby, and logical replication subscriptions. |
 | [Statements](topics/statements.md) | Statement workload and query performance. |
 | [Storage](topics/storage.md) | Cluster, tablespace, database, table, index, and write-ahead log sizes. |
+| [Vacuum and freezing](topics/vacuum.md) | Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what holds vacuum back. |
 | [WAL](topics/wal.md) | Write-ahead log generation, archiving, and checkpoints. |

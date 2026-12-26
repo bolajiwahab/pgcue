@@ -13,7 +13,7 @@ guidance:
     - storage.largest_indexes
 columns:
   - name: database_name
-    description: Database represented by the row.
+    description: Database whose storage is measured.
   - name: size
     description: Human-readable on-disk database size.
   - name: size_bytes

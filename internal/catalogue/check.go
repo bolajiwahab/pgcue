@@ -38,12 +38,12 @@ type Check struct {
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
 	// RequiresMonitor marks checks that may return incomplete results or fail without monitoring privileges.
-	RequiresMonitor bool                 `yaml:"requires_monitor,omitempty"`
-	Guidance        Guidance             `yaml:"guidance,omitempty"`
-	Result          ResultSemantics      `yaml:"result,omitempty"`
-	Columns         []Column             `yaml:"columns,omitempty"`
-	Parameters      map[string]Parameter `yaml:"parameters,omitempty"`
-	SQL             []SQLVariant         `yaml:"sql"`
+	RequiresMonitor bool            `yaml:"requires_monitor,omitempty"`
+	Guidance        Guidance        `yaml:"guidance,omitempty"`
+	Result          ResultSemantics `yaml:"result,omitempty"`
+	Columns         []Column        `yaml:"columns,omitempty"`
+	Parameters      Parameters      `yaml:"parameters,omitempty"`
+	SQL             []SQLVariant    `yaml:"sql"`
 }
 
 // Column names and describes a field returned by a check.

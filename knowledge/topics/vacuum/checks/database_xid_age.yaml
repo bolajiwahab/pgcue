@@ -1,0 +1,77 @@
+---
+name: Database transaction ID age
+description: Ranks databases by transaction ID age against freeze and failsafe thresholds and the wraparound limit.
+result: snapshot
+guidance:
+  use_when:
+    - You want to identify databases approaching the threshold for forced vacuum to freeze old transaction IDs.
+    - PostgreSQL reports transaction ID wraparound warnings.
+  inspect:
+    - >-
+      Databases with the highest **freeze_threshold_percent**. Above 100, autovacuum must vacuum the
+      database to freeze old transaction IDs, even when autovacuum is disabled.
+    - >-
+      Databases whose **xid_age** is past the **failsafe_threshold**. Their oldest tables are eligible for vacuum's
+      failsafe mode.
+    - >-
+      **wraparound_percent**. PostgreSQL warns as it gets close to 100 and stops assigning new transaction
+      IDs just short of it, so writes fail until the database is vacuumed. Reads still work.
+    - >-
+      Use vacuum.table_xid_age in the affected database to find the tables holding its age back, and
+      vacuum.horizon_holders to find what stops vacuum from freezing them.
+  related:
+    - vacuum.table_xid_age
+    - vacuum.database_multixact_age
+    - vacuum.horizon_holders
+columns:
+  - name: database_name
+    description: Database whose transaction ID age is measured.
+  - name: xid_age
+    description: >-
+      Age of the oldest unfrozen transaction ID in the database, counted in transaction IDs assigned
+      since.
+  - name: freeze_threshold
+    description: >-
+      Transaction ID age at which autovacuum is forced to vacuum the database to freeze old transaction
+      IDs. Set by autovacuum_freeze_max_age.
+  - name: freeze_threshold_percent
+    description: Transaction ID age as a percentage of freeze_threshold.
+  - name: failsafe_threshold
+    description: >-
+      Transaction ID age at which vacuum switches to emergency mode to finish freezing before
+      wraparound: it stops throttling itself and skips index cleanup. Set by vacuum_failsafe_age, and
+      never less than 105% of freeze_threshold.
+  - name: wraparound_percent
+    description: >-
+      Transaction ID age as a percentage of 2^31 (about 2.1 billion), the age at which transaction IDs
+      wrap around. PostgreSQL stops assigning new transaction IDs shortly before it is reached.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of databases to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH ages AS (
+          SELECT d.datname AS database_name
+               , pg_catalog.age(d.datfrozenxid) AS xid_age
+               , pg_catalog.current_setting('autovacuum_freeze_max_age')::bigint AS freeze_threshold
+               , pg_catalog.current_setting('vacuum_failsafe_age')::bigint AS failsafe_age
+            FROM pg_catalog.pg_database AS d
+           -- Ignore databases left invalid by an interrupted DROP DATABASE.
+           WHERE d.datconnlimit != -2
+      )
+      SELECT database_name
+           , xid_age
+           , freeze_threshold
+           , pg_catalog.round(100.0 * xid_age / freeze_threshold, 2) AS freeze_threshold_percent
+           , GREATEST(failsafe_age, pg_catalog.floor(1.05 * freeze_threshold)::bigint) AS failsafe_threshold
+           , pg_catalog.round(100.0 * xid_age / 2147483648, 2) AS wraparound_percent
+        FROM ages
+       ORDER BY xid_age DESC
+              , database_name
+       LIMIT @limit;

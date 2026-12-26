@@ -122,13 +122,12 @@ func pageFunctions(catalog *catalogue.Catalogue) template.FuncMap {
 				return reference
 			})
 		},
-		"topicPath":      topicPath,
-		"command":        func(check catalogue.Check) string { return manual.CheckCommand(output.Style{}, check) },
-		"parameterNames": manual.ParameterNames,
-		"default":        manual.FormatDefault,
-		"flag":           manual.FlagName,
-		"result":         manual.ResultSemantics,
-		"minimums":       minimumRequirements,
+		"topicPath": topicPath,
+		"command":   func(check catalogue.Check) string { return manual.CheckCommand(output.Style{}, check) },
+		"default":   manual.FormatDefault,
+		"flag":      manual.FlagName,
+		"result":    manual.ResultSemantics,
+		"minimums":  minimumRequirements,
 		"checkName": func(id string) string {
 			check, _ := catalog.GetCheck(id)
 			return check.Name

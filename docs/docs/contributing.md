@@ -97,7 +97,7 @@ sql:
 | `result` | `current` for a state at the moment of the run, `cumulative` for counters since the last statistics reset. |
 | `guidance` | What `describe` shows: when to use the check, what to inspect, and related checks. |
 | `columns` | Each result column's `name` and `description`, listed in the order the SQL returns them. |
-| `parameters` | Each parameter's `type` (`string`, `integer`, `boolean` or `duration`), `default`, and optionally `minimum`, `nullable` or `required`. The SQL refers to it as `@name`. |
+| `parameters` | Each parameter's `type` (`string`, `integer`, `boolean` or `duration`), `default`, and optionally `minimum`, `nullable` or `required`. Declare them in the order they should appear. The SQL refers to each as `@name`. |
 | `sql` | One or more variants, each with the minimum PostgreSQL or extension version it `requires`. |
 
 ### Version variants

@@ -18,7 +18,7 @@ columns:
   - name: schema_name
     description: Schema containing the table.
   - name: table_name
-    description: Table represented by the row.
+    description: Table, partition, or materialized view whose storage is measured.
   - name: total_size
     description: Human-readable total of heap, TOAST, and index storage.
   - name: total_bytes

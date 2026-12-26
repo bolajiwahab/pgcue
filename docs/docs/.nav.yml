@@ -1,0 +1,13 @@
+---
+nav:
+  - Introduction: index.md
+  - Tutorial: tutorial.md
+  - Connecting: connecting.md
+  - Running checks: running-checks.md
+  - Running investigations: running-investigations.md
+  - Topics: topics.md
+  - Checks: checks
+  - Investigations: investigations
+  - Command reference: cli-reference.md
+  - Contributing: contributing.md
+  - License: license.md

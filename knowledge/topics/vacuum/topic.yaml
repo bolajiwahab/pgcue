@@ -1,0 +1,44 @@
+---
+name: Vacuum and freezing
+description: Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what holds vacuum back.
+overview: |-
+  Vacuum removes dead tuples, the old row versions left behind by updates and deletes, so their space
+  can be reused. It also freezes old transaction IDs and multixact IDs so that rows stay visible as
+  those IDs wrap around. Autovacuum does this automatically, but busy tables, long transactions, or
+  too few workers can delay it.
+
+  Use vacuum.database_xid_age to identify databases approaching the freeze threshold or wraparound,
+  then vacuum.table_xid_age in that database to find the affected tables and partitions.
+  vacuum.database_multixact_age and vacuum.table_multixact_age do the same for multixact IDs, and
+  vacuum.multixact_members shows the storage their members use. Use
+  vacuum.autovacuum_thresholds to find tables whose dead tuples or inserts are past the point where
+  autovacuum should process them.
+
+  Vacuum cannot remove old row versions or freeze IDs that an older transaction may still need to
+  see. When dead tuples or ID age stay high after vacuum runs, use vacuum.horizon_holders to find the
+  sessions, prepared transactions, replication slots, or standby feedback that may be responsible.
+  For multixact freezing, focus on open and prepared transactions.
+key_concepts:
+  - ID age counts the transaction IDs or multixact IDs assigned since the oldest unfrozen one.
+  - >-
+    A multixact ID is assigned when several transactions lock the same row, and it needs freezing
+    just like a transaction ID.
+  - >-
+    Each multixact ID keeps a list of its members, the transactions locking the row, in separate
+    storage. PostgreSQL can lower the multixact freeze threshold once member storage holds about 2 billion
+    members, roughly 10GB. Before PostgreSQL 19 it also wraps around at about 4.3 billion members.
+  - >-
+    Aggressive vacuum reads every page not already known to be frozen, which can mean reading much
+    of a large table.
+  - Crossing the freeze threshold forces autovacuum to freeze, even when normal autovacuum is disabled.
+  - >-
+    Transaction IDs and multixact IDs wrap around at an age of 2^31, about 2.1 billion. PostgreSQL
+    stops assigning new ones shortly before, and writes that need one fail until vacuum freezes the
+    oldest.
+  - >-
+    If a running vacuum detects that the table has crossed its failsafe threshold, it stops
+    throttling itself and skips further index cleanup to finish freezing before wraparound.
+  - Insert-only tables still need vacuum to freeze old IDs.
+  - Individual partitions and TOAST storage have their own vacuum statistics and ID ages.
+  - Dead tuple counts are estimates, and vacuum statistics can be reset.
+  - Regular vacuum makes space reusable within a table and may leave its on-disk size unchanged.

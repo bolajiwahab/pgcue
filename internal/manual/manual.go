@@ -46,13 +46,13 @@ func Check(w io.Writer, style output.Style, check catalogue.Check) error {
 	return err
 }
 
-func writeParameters(text *strings.Builder, parameters map[string]catalogue.Parameter, style output.Style) {
+func writeParameters(text *strings.Builder, parameters catalogue.Parameters, style output.Style) {
 	fmt.Fprintf(text, "\n%s\n", style.Bold("Parameters:"))
 	if len(parameters) == 0 {
 		fmt.Fprintln(text, "  None")
 		return
 	}
-	for _, name := range ParameterNames(parameters) {
+	for _, name := range parameters.Names() {
 		parameter := parameters[name]
 		required := "no"
 		if parameter.Required {

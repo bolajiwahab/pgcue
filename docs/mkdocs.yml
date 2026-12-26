@@ -8,6 +8,7 @@ repo_name: pgcue
 
 plugins:
   - search
+  - awesome-nav
 
 theme:
   variant: classic
@@ -15,14 +16,11 @@ theme:
   logo: assets/logo.svg
   favicon: assets/logo.svg
   features:
-    - navigation.sections
     - navigation.indexes
-    - navigation.expand
     - navigation.instant
     - navigation.instant.progress
     - navigation.tracking
     - navigation.footer
-    - toc.integrate
     - toc.follow
     - navigation.top
     - search.suggest
@@ -75,19 +73,6 @@ markdown_extensions:
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
-
-nav:
-  - Introduction: index.md
-  - Tutorial: tutorial.md
-  - Connecting: connecting.md
-  - Running checks: running-checks.md
-  - Running investigations: running-investigations.md
-  - Topics: topics.md
-  - Checks: checks/index.md
-  - Investigations: investigations/index.md
-  - Command reference: cli-reference.md
-  - Contributing: contributing.md
-  - License: license.md
 
 extra:
   social:
