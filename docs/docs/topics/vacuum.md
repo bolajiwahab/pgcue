@@ -11,8 +11,8 @@ Use [`vacuum.database_xid_age`](../checks/vacuum/database_xid_age.md) to identif
 then [`vacuum.table_xid_age`](../checks/vacuum/table_xid_age.md) in that database to find the affected tables and partitions.
 [`vacuum.database_multixact_age`](../checks/vacuum/database_multixact_age.md) and [`vacuum.table_multixact_age`](../checks/vacuum/table_multixact_age.md) do the same for multixact IDs, and
 [`vacuum.multixact_members`](../checks/vacuum/multixact_members.md) shows the storage their members use. Use
-[`vacuum.autovacuum_thresholds`](../checks/vacuum/autovacuum_thresholds.md) to find tables whose dead tuples or inserts are past the point where
-autovacuum should process them.
+[`vacuum.autovacuum_thresholds`](../checks/vacuum/autovacuum_thresholds.md) to find tables approaching or exceeding their dead tuple or insert
+thresholds.
 
 Vacuum cannot remove old row versions or freeze IDs that an older transaction may still need to
 see. When dead tuples or ID age stay high after vacuum runs, use [`vacuum.horizon_holders`](../checks/vacuum/horizon_holders.md) to find the
@@ -38,7 +38,7 @@ For multixact freezing, focus on open and prepared transactions.
 
 | Check | What it does |
 | --- | --- |
-| [`vacuum.autovacuum_thresholds`](../checks/vacuum/autovacuum_thresholds.md) | Identifies tables with dead tuples or inserts beyond their configured vacuum thresholds. |
+| [`vacuum.autovacuum_thresholds`](../checks/vacuum/autovacuum_thresholds.md) | Identifies tables approaching or exceeding their configured autovacuum thresholds. |
 | [`vacuum.database_multixact_age`](../checks/vacuum/database_multixact_age.md) | Ranks databases by multixact ID age against freeze and failsafe thresholds and the wraparound limit. |
 | [`vacuum.database_xid_age`](../checks/vacuum/database_xid_age.md) | Ranks databases by transaction ID age against freeze and failsafe thresholds and the wraparound limit. |
 | [`vacuum.horizon_holders`](../checks/vacuum/horizon_holders.md) | Lists the sessions, prepared transactions, replication slots, and standbys that hold back dead tuple removal and transaction ID freezing. |

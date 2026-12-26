@@ -97,20 +97,20 @@ sql:
       )
       , relations AS (
           SELECT c.oid
-               , COALESCE(tn.nspname, n.nspname) AS schema_name
-               , COALESCE(t.relname, c.relname) AS table_name
+               , COALESCE(pn.nspname, cn.nspname) AS schema_name
+               , COALESCE(p.relname, c.relname) AS table_name
                , c.relkind = 't' AS toast
                , c.relpersistence = 't' AS temporary
                , pg_catalog.mxid_age(c.relminmxid) AS multixact_age
-               , COALESCE(c.reloptions, t.reloptions) AS reloptions
-            FROM pg_catalog.pg_namespace AS n
+               , COALESCE(c.reloptions, p.reloptions) AS reloptions
+            FROM pg_catalog.pg_namespace AS cn
             JOIN pg_catalog.pg_class AS c
-              ON c.relnamespace = n.oid
-            LEFT JOIN pg_catalog.pg_class AS t
+              ON c.relnamespace = cn.oid
+            LEFT JOIN pg_catalog.pg_class AS p
               ON c.relkind = 't'
-             AND t.reltoastrelid = c.oid
-            LEFT JOIN pg_catalog.pg_namespace AS tn
-              ON tn.oid = t.relnamespace
+             AND p.reltoastrelid = c.oid
+            LEFT JOIN pg_catalog.pg_namespace AS pn
+              ON pn.oid = p.relnamespace
            WHERE c.relkind IN ('r', 'm', 't')
       )
       , thresholds AS (

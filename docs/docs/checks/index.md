@@ -73,7 +73,7 @@ Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what h
 
 | Check | What it does |
 | --- | --- |
-| [`vacuum.autovacuum_thresholds`](vacuum/autovacuum_thresholds.md) | Identifies tables with dead tuples or inserts beyond their configured vacuum thresholds. |
+| [`vacuum.autovacuum_thresholds`](vacuum/autovacuum_thresholds.md) | Identifies tables approaching or exceeding their configured autovacuum thresholds. |
 | [`vacuum.database_multixact_age`](vacuum/database_multixact_age.md) | Ranks databases by multixact ID age against freeze and failsafe thresholds and the wraparound limit. |
 | [`vacuum.database_xid_age`](vacuum/database_xid_age.md) | Ranks databases by transaction ID age against freeze and failsafe thresholds and the wraparound limit. |
 | [`vacuum.horizon_holders`](vacuum/horizon_holders.md) | Lists the sessions, prepared transactions, replication slots, and standbys that hold back dead tuple removal and transaction ID freezing. |
