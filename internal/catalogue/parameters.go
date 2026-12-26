@@ -1,9 +1,11 @@
 package catalogue
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -84,6 +86,59 @@ type Parameter struct {
 	Nullable    bool          `yaml:"nullable,omitempty"`
 	Description string        `yaml:"description,omitempty"`
 	defaultSet  bool
+	position    int
+}
+
+// Parameters stores check arguments by name and preserves their YAML declaration order.
+type Parameters map[string]Parameter
+
+// UnmarshalYAML records parameter order, including merged mappings and aliases.
+func (parameters *Parameters) UnmarshalYAML(node *yaml.Node) error {
+	var decoded map[string]Parameter
+	if err := node.Decode(&decoded); err != nil {
+		return err
+	}
+	for index, name := range parameterKeys(node) {
+		parameter, ok := decoded[name]
+		if !ok || parameter.position != 0 {
+			continue
+		}
+		parameter.position = index + 1
+		decoded[name] = parameter
+	}
+	*parameters = decoded
+	return nil
+}
+
+func parameterKeys(node *yaml.Node) []string {
+	if node.Kind == yaml.AliasNode {
+		return parameterKeys(node.Alias)
+	}
+	var names []string
+	if node.Kind == yaml.SequenceNode {
+		for _, mapping := range node.Content {
+			names = append(names, parameterKeys(mapping)...)
+		}
+		return names
+	}
+	for index := 0; index < len(node.Content); index += 2 {
+		key := node.Content[index]
+		if key.Tag == "!!merge" {
+			names = append(names, parameterKeys(node.Content[index+1])...)
+		} else {
+			names = append(names, key.Value)
+		}
+	}
+	return names
+}
+
+// Names returns parameter names in declaration order, or alphabetically when constructed in Go.
+func (parameters Parameters) Names() []string {
+	names := sortedKeys(parameters)
+	slices.SortStableFunc(names, func(a, b string) int {
+		return cmp.Compare(parameters[a].position, parameters[b].position)
+	})
+	return names
 }
 
 // UnmarshalYAML decodes parameter metadata and tracks explicit defaults.

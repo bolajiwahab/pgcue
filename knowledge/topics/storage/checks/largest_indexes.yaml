@@ -16,7 +16,7 @@ columns:
   - name: table_name
     description: Table indexed by the index.
   - name: index_name
-    description: Index represented by the row.
+    description: Index whose storage is measured.
   - name: index_size
     description: Human-readable on-disk index size.
   - name: index_size_bytes

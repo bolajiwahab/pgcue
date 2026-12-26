@@ -1,0 +1,129 @@
+---
+name: Vacuum horizon holders
+description: >-
+  Lists the sessions, prepared transactions, replication slots, and standbys that hold back
+  dead tuple removal and transaction ID freezing.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Dead tuples keep growing even though vacuum runs on the table.
+    - Transaction ID or multixact ID age stays high after vacuum finishes.
+  inspect:
+    - >-
+      The holders with the highest **xmin_age**. They can prevent vacuum from removing dead tuples or
+      freezing old transaction IDs. For multixact problems, focus on open and prepared transactions.
+    - >-
+      Replication slots whose consumers have stopped. Use replication.slots to investigate them.
+    - >-
+      Prepared transactions. One stays until it is finished with COMMIT PREPARED or ROLLBACK PREPARED,
+      even after the session that prepared it has disconnected.
+  related:
+    - activity.long_transactions
+    - activity.idle_transactions
+    - replication.slots
+    - replication.standbys
+    - vacuum.table_xid_age
+columns:
+  - name: holder_type
+    description: session, prepared transaction, replication slot, or standby.
+  - name: holder
+    description: >-
+      Process ID of the session, global identifier of the prepared transaction, name of the replication
+      slot, or application name of the standby.
+  - name: database_name
+    description: >-
+      Database of the session, prepared transaction, or logical replication slot. NULL for a physical
+      replication slot or a standby.
+  - name: holds_back
+    description: >-
+      Relations affected by the holder, including shared catalogs for sessions and prepared transactions.
+      Logical slots may hold back only system catalogs.
+  - name: xmin_age
+    description: >-
+      Age of the oldest transaction ID or snapshot held by the session, prepared transaction,
+      replication slot, or standby feedback, counted in assigned transaction IDs.
+  - name: transaction_age
+    description: >-
+      Time the session's transaction has been open, or time since the transaction was prepared. NULL for
+      replication slots and standbys.
+  - name: transaction_age_ms
+    description: Transaction age in milliseconds.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of holders to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH holders AS (
+          SELECT 'session' AS holder_type
+               , a.pid::text AS holder
+               , a.datname AS database_name
+               , 'its database and shared catalogs' AS holds_back
+               , GREATEST(pg_catalog.age(a.backend_xid), pg_catalog.age(a.backend_xmin)) AS xmin_age
+               , pg_catalog.statement_timestamp() - a.xact_start AS transaction_age
+            FROM pg_catalog.pg_stat_activity AS a
+           WHERE (a.backend_xid IS NOT NULL OR a.backend_xmin IS NOT NULL)
+             AND a.pid != pg_catalog.pg_backend_pid()
+             -- Standby feedback is reported separately; parallel workers share the leader's snapshot.
+             AND a.backend_type NOT IN ('walsender', 'parallel worker')
+             -- A running vacuum does not hold back other vacuums.
+             AND NOT EXISTS (
+                 SELECT NULL
+                   FROM pg_catalog.pg_stat_progress_vacuum AS v
+                  WHERE v.pid = a.pid
+             )
+           UNION ALL
+          SELECT 'prepared transaction' AS holder_type
+               , p.gid AS holder
+               , p.database AS database_name
+               , 'its database and shared catalogs' AS holds_back
+               , pg_catalog.age(p.transaction) AS xmin_age
+               , pg_catalog.statement_timestamp() - p.prepared AS transaction_age
+            FROM pg_catalog.pg_prepared_xacts AS p
+           UNION ALL
+          -- A slot's catalog hold is listed only when it reaches further back than its xmin.
+          SELECT 'replication slot' AS holder_type
+               , s.slot_name::text AS holder
+               , s.database AS database_name
+               , h.holds_back AS holds_back
+               , h.xmin_age AS xmin_age
+               , NULL::interval AS transaction_age
+            FROM pg_catalog.pg_replication_slots AS s
+           CROSS JOIN LATERAL (
+                 VALUES ('every database', pg_catalog.age(s.xmin))
+                      , ('system catalogs', pg_catalog.age(s.catalog_xmin))
+                 ) AS h(holds_back, xmin_age)
+           WHERE h.xmin_age IS NOT NULL
+             AND (
+                    h.holds_back = 'every database'
+                    OR s.xmin IS NULL
+                    OR pg_catalog.age(s.catalog_xmin) > pg_catalog.age(s.xmin)
+                 )
+           UNION ALL
+          SELECT 'standby' AS holder_type
+               , COALESCE(NULLIF(r.application_name, ''), r.pid::text) AS holder
+               , NULL AS database_name
+               , 'every database' AS holds_back
+               , pg_catalog.age(r.backend_xmin) AS xmin_age
+               , NULL::interval AS transaction_age
+            FROM pg_catalog.pg_stat_replication AS r
+           WHERE r.backend_xmin IS NOT NULL
+      )
+      SELECT holder_type
+           , holder
+           , database_name
+           , holds_back
+           , xmin_age
+           , transaction_age
+           , (EXTRACT(EPOCH FROM transaction_age) * 1000)::bigint AS transaction_age_ms
+        FROM holders
+       ORDER BY xmin_age DESC
+              , holder_type
+              , holder
+       LIMIT @limit;

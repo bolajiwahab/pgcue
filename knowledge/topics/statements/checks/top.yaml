@@ -67,7 +67,9 @@ sql:
            , total_time / calls AS mean_exec_time_ms
            , stddev_time AS stddev_exec_time_ms
            , total_time AS total_exec_time_ms
-           , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
+           , pg_catalog.round(
+                 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0), 2
+             ) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
              ) AS temp_blocks_written
@@ -92,7 +94,9 @@ sql:
            , mean_exec_time AS mean_exec_time_ms
            , stddev_exec_time AS stddev_exec_time_ms
            , total_exec_time AS total_exec_time_ms
-           , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
+           , pg_catalog.round(
+                 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0), 2
+             ) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
              ) AS temp_blocks_written
@@ -117,7 +121,9 @@ sql:
            , mean_exec_time AS mean_exec_time_ms
            , stddev_exec_time AS stddev_exec_time_ms
            , total_exec_time AS total_exec_time_ms
-           , 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0) AS shared_buffer_hit_percent
+           , pg_catalog.round(
+                 100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0), 2
+             ) AS shared_buffer_hit_percent
            , pg_catalog.pg_size_pretty(
                  temp_blks_written * pg_catalog.current_setting('block_size')::int
              ) AS temp_blocks_written

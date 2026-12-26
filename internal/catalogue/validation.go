@@ -253,8 +253,9 @@ func validateCheckVariants(check Check) error {
 		}
 	}
 
+	// Checks can be unavailable on older PostgreSQL versions.
 	for _, dependency := range sortedKeys(declaresMinimum) {
-		if !declaresMinimum[dependency] {
+		if !declaresMinimum[dependency] && dependency != PostgreSQLDependency {
 			minimum, _ := MinimumDependencyVersion(dependency)
 			return fmt.Errorf("no SQL variant declaring minimum %s version %s", dependency, minimum)
 		}
