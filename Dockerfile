@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     -o /out/pgcue \
     ./cmd/pgcue
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS pgcue
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS pgcue
 RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 10001 pgcue \
     && adduser -S -u 10001 -G pgcue pgcue
