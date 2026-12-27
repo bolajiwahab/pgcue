@@ -87,13 +87,14 @@ func renderPages(layout *template.Template, catalog *catalogue.Catalogue) (map[s
 		return nil, err
 	}
 	topics := catalog.Topics()
-	if err := render("topics", "topics.md", topics); err != nil {
+	if err := render("topics", "topics/index.md", topics); err != nil {
 		return nil, err
 	}
 	for _, topic := range topics {
 		if err := render("topic", topicPath(topic.ID), topic); err != nil {
 			return nil, err
 		}
+		pages["checks/"+topic.ID+"/.nav.yml"] = fmt.Sprintf("---\ntitle: %q\n", topic.Name)
 	}
 	for _, check := range catalog.Checks() {
 		if err := render("check", "checks/"+checkPath(check.ID), check); err != nil {

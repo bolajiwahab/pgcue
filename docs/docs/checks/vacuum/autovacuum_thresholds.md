@@ -19,7 +19,7 @@ pgcue run vacuum.autovacuum_thresholds
 
 **Inspect**
 
-- dead_tuple_threshold_percent and insert_threshold_percent. Briefly exceeding a threshold is normal while waiting for an autovacuum worker.
+- **dead_tuple_threshold_percent** and **insert_threshold_percent**. Briefly exceeding a threshold is normal while waiting for an autovacuum worker.
 - Whether regular autovacuum is enabled and when the table was last vacuumed.
 - Rows where toast is true. They describe the table's TOAST storage, where large values are kept, which autovacuum checks separately from the table.
 

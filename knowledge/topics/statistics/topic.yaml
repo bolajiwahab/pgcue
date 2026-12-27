@@ -1,0 +1,15 @@
+---
+name: Planner statistics
+description: Planner statistics freshness and autoanalyze thresholds.
+overview: |-
+  PostgreSQL uses statistics about table size and data distribution to estimate how many rows a query
+  will return and choose an execution plan. As data changes, these statistics can become outdated and
+  cause inaccurate estimates and slower queries.
+
+  Use statistics.autoanalyze_thresholds to identify tables approaching or exceeding the point where
+  autoanalyze should refresh their planner statistics.
+key_concepts:
+  - ANALYZE collects statistics about the distribution of column values.
+  - Autoanalyze runs based on the number of rows inserted, updated, or deleted since the last analyze.
+  - Partitioned parent tables and foreign tables require manual ANALYZE to refresh their statistics.
+  - Modification counts are estimates, and analyze statistics can be reset.

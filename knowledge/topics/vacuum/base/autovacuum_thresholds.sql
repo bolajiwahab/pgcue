@@ -63,7 +63,7 @@ WITH table_settings AS (
          , dead_tuples
          , pg_catalog.floor(
                LEAST(
-                   vacuum_base_threshold + vacuum_scale_factor * estimated_rows
+                   vacuum_base_threshold + (vacuum_scale_factor * estimated_rows)
                  , vacuum_max_threshold
                )
            )::bigint AS dead_tuple_threshold

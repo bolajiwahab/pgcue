@@ -51,7 +51,7 @@ orders         12 GB  12884901888
 
 ## Reference
 
-- [Topics](topics.md): where to look for which problem.
+- [Topics](topics/index.md): where to look for which problem.
 - [Checks](checks/index.md): every check, by topic.
 - [Investigations](investigations/index.md): every investigation.
 - [Command reference](cli-reference.md): commands, options, environment variables and exit statuses.

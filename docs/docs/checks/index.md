@@ -50,6 +50,14 @@ Statement workload and query performance.
 | --- | --- |
 | [`statements.top`](statements/top.md) | Ranks statements by average execution time. |
 
+## Planner statistics { #statistics }
+
+Planner statistics freshness and autoanalyze thresholds.
+
+| Check | What it does |
+| --- | --- |
+| [`statistics.autoanalyze_thresholds`](statistics/autoanalyze_thresholds.md) | Identifies tables approaching or exceeding their configured autoanalyze thresholds. |
+
 ## Storage { #storage }
 
 Cluster, tablespace, database, table, index, and write-ahead log sizes.

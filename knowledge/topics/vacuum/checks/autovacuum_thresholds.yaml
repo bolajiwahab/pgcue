@@ -9,7 +9,7 @@ guidance:
     - You want to identify tables approaching their thresholds before autovacuum runs.
   inspect:
     - >-
-      dead_tuple_threshold_percent and insert_threshold_percent. Briefly exceeding a threshold is
+      **dead_tuple_threshold_percent** and **insert_threshold_percent**. Briefly exceeding a threshold is
       normal while waiting for an autovacuum worker.
     - Whether regular autovacuum is enabled and when the table was last vacuumed.
     - >-
@@ -125,11 +125,13 @@ sql:
                , t.dead_tuple_threshold
                , t.inserts_since_vacuum
                , CASE WHEN t.insert_base_threshold >= 0
-                   THEN pg_catalog.floor(t.insert_base_threshold + t.insert_scale_factor * t.estimated_rows *
-                        CASE WHEN c.relpages > 0 AND c.relallfrozen > 0
-                          THEN 1 - LEAST(c.relallfrozen, c.relpages)::numeric / c.relpages
-                          ELSE 1
-                        END)::bigint
+                   THEN pg_catalog.floor(
+                       t.insert_base_threshold + t.insert_scale_factor * t.estimated_rows *
+                       CASE WHEN c.relpages > 0 AND c.relallfrozen > 0
+                         THEN 1 - LEAST(c.relallfrozen, c.relpages)::numeric / c.relpages
+                         ELSE 1
+                       END
+                   )::bigint
                  END AS insert_threshold
                , t.autovacuum_enabled
                , t.last_vacuum

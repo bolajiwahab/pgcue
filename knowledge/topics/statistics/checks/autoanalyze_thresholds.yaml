@@ -1,0 +1,114 @@
+---
+name: Autoanalyze thresholds
+description: Identifies tables approaching or exceeding their configured autoanalyze thresholds.
+result: snapshot
+guidance:
+  use_when:
+    - Queries become slower after a large data load or changes to a table.
+    - You want to identify tables approaching their thresholds before autoanalyze runs.
+  inspect:
+    - >-
+      **analyze_threshold_percent**. Briefly exceeding a threshold is normal while waiting for an
+      autovacuum worker.
+    - Whether autoanalyze is enabled and when the table was last analyzed.
+  related:
+    - vacuum.autovacuum_thresholds
+    - statements.top
+columns:
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table, individual partition, or materialized view.
+  - name: modifications_since_analyze
+    description: Estimated number of rows inserted, updated, or deleted since the last analyze.
+  - name: analyze_threshold
+    description: Number of modifications above which autoanalyze becomes due, based on the estimated row count.
+  - name: analyze_threshold_percent
+    description: >-
+      Modifications since the last analyze as a percentage of analyze_threshold. NULL when the threshold is zero.
+  - name: autoanalyze_enabled
+    description: Whether autoanalyze and statistics collection are enabled by the server and table settings.
+  - name: last_analyze
+    description: Most recent manual analyze, when recorded in the statistics.
+  - name: last_autoanalyze
+    description: Most recent autoanalyze, when recorded in the statistics.
+parameters:
+  schema:
+    type: string
+    default: null
+    description: Schema to inspect. Omit to include all user schemas.
+  table:
+    type: string
+    default: null
+    description: Table to inspect. Omit to include all tables.
+  threshold_percent:
+    type: integer
+    minimum: 1
+    default: 100
+    description: Return tables where modifications exceed this percentage of their analyze threshold.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of rows to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH thresholds AS (
+          SELECT n.nspname AS schema_name
+               , c.relname AS table_name
+               , s.n_mod_since_analyze AS modifications_since_analyze
+               , pg_catalog.floor(
+                     COALESCE(
+                         (o.settings->>'autovacuum_analyze_threshold')::numeric
+                       , pg_catalog.current_setting('autovacuum_analyze_threshold')::numeric
+                     )
+                     +
+                     (
+                        COALESCE(
+                            (o.settings->>'autovacuum_analyze_scale_factor')::numeric
+                          , pg_catalog.current_setting('autovacuum_analyze_scale_factor')::numeric
+                        )
+                        *
+                        GREATEST(c.reltuples, 0)::numeric
+                     )
+                 )::bigint AS analyze_threshold
+               , pg_catalog.current_setting('autovacuum')::boolean
+                   AND pg_catalog.current_setting('track_counts')::boolean
+                   AND COALESCE((o.settings->>'autovacuum_enabled')::boolean, true) AS autoanalyze_enabled
+               , s.last_analyze
+               , s.last_autoanalyze
+            FROM pg_catalog.pg_namespace AS n
+            JOIN pg_catalog.pg_class AS c
+              ON c.relnamespace = n.oid
+            JOIN pg_catalog.pg_stat_all_tables AS s
+              ON s.relid = c.oid
+            LEFT JOIN LATERAL (
+                  SELECT pg_catalog.jsonb_object_agg(option_name, option_value) AS settings
+                    FROM pg_catalog.pg_options_to_table(c.reloptions)
+                 ) AS o
+              ON true
+           WHERE c.relkind IN ('r', 'm')
+             AND c.relpersistence != 't'
+             AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+             AND n.nspname = COALESCE(@schema, n.nspname)
+             AND c.relname = COALESCE(@table, c.relname)
+      )
+      SELECT schema_name
+           , table_name
+           , modifications_since_analyze
+           , analyze_threshold
+           , pg_catalog.round(
+                 100.0 * modifications_since_analyze / NULLIF(analyze_threshold, 0), 2
+             ) AS analyze_threshold_percent
+           , autoanalyze_enabled
+           , last_analyze
+           , last_autoanalyze
+        FROM thresholds
+       WHERE modifications_since_analyze > (analyze_threshold * (@threshold_percent / 100.0))
+       ORDER BY modifications_since_analyze::numeric / NULLIF(analyze_threshold, 0) DESC NULLS LAST
+              , schema_name
+              , table_name
+       LIMIT @limit;

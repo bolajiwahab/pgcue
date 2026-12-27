@@ -5,7 +5,7 @@ nav:
   - Connecting: connecting.md
   - Running checks: running-checks.md
   - Running investigations: running-investigations.md
-  - Topics: topics.md
+  - Topics: topics
   - Checks: checks
   - Investigations: investigations
   - Command reference: cli-reference.md

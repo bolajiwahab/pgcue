@@ -8,7 +8,7 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 
 | Topic | What it covers |
 | --- | --- |
-{{range .}}| [{{.Name}}]({{topicPath .ID}}) | {{.Description | linkChecks "checks/" | cell}} |
+{{range .}}| [{{.Name}}]({{.ID}}.md) | {{.Description | linkChecks "../checks/" | cell}} |
 {{end}}{{end}}
 
 {{define "topic"}}{{template "notice"}}# {{.Name}}
