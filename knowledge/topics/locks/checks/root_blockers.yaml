@@ -26,6 +26,7 @@ guidance:
     - locks.queues
     - activity.idle_transactions
     - activity.long_transactions
+    - activity.prepared_transactions
 columns:
   - name: root_pid
     description: >-

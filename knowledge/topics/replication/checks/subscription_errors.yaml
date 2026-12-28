@@ -1,0 +1,141 @@
+---
+name: Subscription errors
+description: >-
+  On a logical replication subscriber, counts apply errors, synchronization errors, and conflicts for each
+  subscription.
+result: cumulative
+guidance:
+  use_when:
+    - replication.subscriptions shows an enabled subscription whose apply worker is not running.
+    - Changes from the publisher stop arriving, or some rows differ between the publisher and subscriber.
+  inspect:
+    - >-
+      **apply_errors** - Each error stops the apply worker, which restarts and retries the same change until
+      the cause is fixed. The server log names the failing change.
+    - >-
+      **table_sync_errors** - Failures while copying a table's initial data.
+    - >-
+      The conflict counts, from PostgreSQL 18. insert_exists, update_exists, and multiple_unique
+      conflicts stop apply like an error. The others are logged, and apply continues.
+  related:
+    - replication.subscriptions
+    - replication.subscription_tables
+columns:
+  - name: subscription_name
+    description: Name of the subscription.
+  - name: database_name
+    description: Database the subscription belongs to.
+  - name: apply_errors
+    description: Number of errors while applying changes from the publisher.
+  - name: table_sync_errors
+    description: Number of errors while copying the initial data of tables.
+  - name: sequence_sync_errors
+    description: Number of errors while synchronizing sequences. NULL before PostgreSQL 19.
+  - name: insert_exists_conflicts
+    description: >-
+      Inserts that violated a unique constraint because a matching row already existed. NULL before
+      PostgreSQL 18.
+  - name: update_exists_conflicts
+    description: >-
+      Updates whose new values violated a unique constraint because a matching row already existed. NULL
+      before PostgreSQL 18.
+  - name: multiple_unique_conflicts
+    description: >-
+      Inserts or updates that violated more than one unique constraint. NULL before PostgreSQL 18.
+  - name: update_missing_conflicts
+    description: Updates skipped because the row was not found. NULL before PostgreSQL 18.
+  - name: update_deleted_conflicts
+    description: >-
+      Updates skipped because the row had been deleted by a different source, detected only when
+      track_commit_timestamp and the subscription's retain_dead_tuples are on. NULL before PostgreSQL 19.
+  - name: update_origin_differs_conflicts
+    description: >-
+      Updates applied to a row last changed by a different source, detected only when
+      track_commit_timestamp is on. NULL before PostgreSQL 18.
+  - name: delete_missing_conflicts
+    description: Deletes skipped because the row was not found. NULL before PostgreSQL 18.
+  - name: delete_origin_differs_conflicts
+    description: >-
+      Deletes applied to a row last changed by a different source, detected only when
+      track_commit_timestamp is on. NULL before PostgreSQL 18.
+  - name: stats_reset
+    description: When these counts were last reset.
+sql:
+  - requires:
+      postgresql: "15"
+    statement: |
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , st.apply_error_count AS apply_errors
+           , st.sync_error_count AS table_sync_errors
+           , NULL::bigint AS sequence_sync_errors
+           , NULL::bigint AS insert_exists_conflicts
+           , NULL::bigint AS update_exists_conflicts
+           , NULL::bigint AS multiple_unique_conflicts
+           , NULL::bigint AS update_missing_conflicts
+           , NULL::bigint AS update_deleted_conflicts
+           , NULL::bigint AS update_origin_differs_conflicts
+           , NULL::bigint AS delete_missing_conflicts
+           , NULL::bigint AS delete_origin_differs_conflicts
+           , st.stats_reset
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        JOIN pg_catalog.pg_stat_subscription_stats AS st
+          ON st.subid = s.oid
+       ORDER BY apply_errors DESC
+              , table_sync_errors DESC
+              , subscription_name
+              , database_name;
+  - requires:
+      postgresql: "18"
+    statement: |
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , st.apply_error_count AS apply_errors
+           , st.sync_error_count AS table_sync_errors
+           , NULL::bigint AS sequence_sync_errors
+           , st.confl_insert_exists AS insert_exists_conflicts
+           , st.confl_update_exists AS update_exists_conflicts
+           , st.confl_multiple_unique_conflicts AS multiple_unique_conflicts
+           , st.confl_update_missing AS update_missing_conflicts
+           , NULL::bigint AS update_deleted_conflicts
+           , st.confl_update_origin_differs AS update_origin_differs_conflicts
+           , st.confl_delete_missing AS delete_missing_conflicts
+           , st.confl_delete_origin_differs AS delete_origin_differs_conflicts
+           , st.stats_reset
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        JOIN pg_catalog.pg_stat_subscription_stats AS st
+          ON st.subid = s.oid
+       ORDER BY apply_errors DESC
+              , table_sync_errors DESC
+              , subscription_name
+              , database_name;
+  - requires:
+      postgresql: "19"
+    statement: |
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , st.apply_error_count AS apply_errors
+           , st.sync_table_error_count AS table_sync_errors
+           , st.sync_seq_error_count AS sequence_sync_errors
+           , st.confl_insert_exists AS insert_exists_conflicts
+           , st.confl_update_exists AS update_exists_conflicts
+           , st.confl_multiple_unique_conflicts AS multiple_unique_conflicts
+           , st.confl_update_missing AS update_missing_conflicts
+           , st.confl_update_deleted AS update_deleted_conflicts
+           , st.confl_update_origin_differs AS update_origin_differs_conflicts
+           , st.confl_delete_missing AS delete_missing_conflicts
+           , st.confl_delete_origin_differs AS delete_origin_differs_conflicts
+           , st.stats_reset
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        JOIN pg_catalog.pg_stat_subscription_stats AS st
+          ON st.subid = s.oid
+       ORDER BY apply_errors DESC
+              , table_sync_errors DESC
+              , subscription_name
+              , database_name;

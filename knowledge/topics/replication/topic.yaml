@@ -1,0 +1,39 @@
+---
+name: Replication
+description: Replication slots, standby replay, and logical replication publications and subscriptions.
+overview: |-
+  Physical replication sends WAL to standbys, while logical replication sends decoded changes to
+  subscribers. A replication slot makes the server keep the WAL its consumer still needs, even
+  while the consumer is disconnected. Logical slots can also retain WAL for unresolved transactions
+  even when the consumer has caught up.
+
+  Use replication.slots to see how much WAL each slot keeps and whether it is at risk of being
+  invalidated, and replication.standbys to see how far each connected standby or subscriber is behind.
+  Use replication.logical_decoding to see whether decoded changes spill to disk.
+
+  On a logical replication publisher, use replication.publications to inspect publication settings and
+  replication.publication_tables to see which tables, columns, and rows are published.
+
+  On a standby, use replication.standby_replay to see whether WAL is still arriving and being
+  replayed.
+
+  On a logical replication subscriber, use replication.subscriptions to see whether each
+  subscription is running and receiving changes, replication.subscription_tables for tables whose
+  initial copy has not finished, and replication.subscription_errors for errors and conflicts that
+  stop changes from being applied.
+key_concepts:
+  - A replication slot keeps WAL for its consumer even while the consumer is disconnected.
+  - >-
+    Slots that exceed **max_slot_wal_keep_size** risk losing required WAL at a checkpoint.
+  - >-
+    Lag times are measured using replies from standbys and subscribers. They become NULL after a caught-up
+    connection has been idle for a while, or when a logical decoding plugin does not report lag.
+  - Replication slots and standbys that send hot standby feedback can also hold back vacuum.
+  - >-
+    A stopped subscription can leave its replication slot retaining WAL on the publisher.
+  - >-
+    logical_decoding_work_mem limits the memory used by each logical decoding connection across
+    transactions. When exceeded, changes can spill to disk or be streamed to the consumer.
+  - >-
+    An error while applying a change stops the subscription's apply worker, which retries the same
+    change until the cause is fixed or the change is skipped.

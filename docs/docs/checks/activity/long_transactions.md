@@ -62,6 +62,7 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 ## Related checks
 
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
+- [`activity.prepared_transactions`](../activity/prepared_transactions.md)
 
 
 ## Used by investigations

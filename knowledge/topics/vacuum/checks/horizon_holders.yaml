@@ -21,6 +21,7 @@ guidance:
   related:
     - activity.long_transactions
     - activity.idle_transactions
+    - activity.prepared_transactions
     - replication.slots
     - replication.standbys
     - vacuum.table_xid_age

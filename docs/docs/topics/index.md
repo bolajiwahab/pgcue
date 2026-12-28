@@ -8,7 +8,7 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | --- | --- |
 | [Database activity](activity.md) | Connections, sessions, transactions, and backend activities. |
 | [Locks and concurrency](locks.md) | Blocking sessions, lock wait times, and queues. |
-| [Replication](replication.md) | Replication slots, connected standbys, replay on a standby, and logical replication subscriptions. |
+| [Replication](replication.md) | Replication slots, standby replay, and logical replication publications and subscriptions. |
 | [Statements](statements.md) | Statement workload and query performance. |
 | [Planner statistics](statistics.md) | Planner statistics freshness and autoanalyze thresholds. |
 | [Storage](storage.md) | Cluster, tablespace, database, table, index, and write-ahead log sizes. |

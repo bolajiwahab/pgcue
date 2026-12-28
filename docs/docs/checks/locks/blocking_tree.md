@@ -76,3 +76,4 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 - [`locks.queues`](../locks/queues.md)
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
 - [`activity.long_transactions`](../activity/long_transactions.md)
+- [`activity.prepared_transactions`](../activity/prepared_transactions.md)

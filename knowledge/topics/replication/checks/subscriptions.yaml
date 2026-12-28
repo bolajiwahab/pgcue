@@ -1,0 +1,196 @@
+---
+name: Subscriptions
+description: On a logical replication subscriber, shows whether each subscription is running and receiving changes.
+result: current
+guidance:
+  use_when:
+    - Changes made on the publisher do not appear on the subscriber.
+    - You want to confirm that every subscription is enabled and its apply worker is running.
+  inspect:
+    - >-
+      Enabled subscriptions where **apply_worker_pid** is NULL, this means the worker that applies changes is not
+      running, often because it keeps failing. Check the server log and replication.subscription_errors.
+    - >-
+      **time_since_last_message** - The publisher sends messages even when it has no changes, so a long time
+      since the last one means the connection has stalled.
+    - >-
+      **tables_not_ready** - Tables still being copied or catching up. Use replication.subscription_tables to
+      see which ones.
+    - >-
+      **publication_names** - Use replication.publications and replication.publication_tables on the publisher
+      to check which changes are published.
+  related:
+    - replication.subscription_errors
+    - replication.subscription_tables
+    - replication.publications
+    - replication.publication_tables
+    - replication.slots
+    - replication.standbys
+columns:
+  - name: subscription_name
+    description: Name of the subscription.
+  - name: database_name
+    description: Database the subscription belongs to.
+  - name: publication_names
+    description: Publications the subscription receives changes from.
+  - name: enabled
+    description: Whether the subscription is enabled. A subscription can be disabled by hand or after an error.
+  - name: apply_worker_pid
+    description: >-
+      Process ID of the worker that applies changes from the publisher. NULL when it is not running.
+  - name: last_message_at
+    description: When the apply worker last received a message from the publisher.
+  - name: time_since_last_message
+    description: Time since last_message_at.
+  - name: time_since_last_message_ms
+    description: Time since the last message in milliseconds.
+  - name: tables_not_ready
+    description: >-
+      Number of tables whose initial copy or catch-up is not finished. NULL for a subscription in
+      another database, because table states are only visible from the subscription's database.
+  - name: slot_name
+    description: >-
+      Replication slot the subscription uses on the publisher. NULL when no slot is associated.
+      Use replication.slots on the publisher to locate the slot.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH apply_workers AS (
+          SELECT subid
+               , pid
+               , last_msg_receipt_time
+            FROM pg_catalog.pg_stat_subscription
+           WHERE relid IS NULL
+             AND pid IS NOT NULL
+      )
+      , tables_not_ready AS (
+          SELECT srsubid
+               , pg_catalog.count(*) AS tables_not_ready
+            FROM pg_catalog.pg_subscription_rel
+           WHERE srsubstate != 'r'
+           GROUP BY srsubid
+      )
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , s.subpublications AS publication_names
+           , s.subenabled AS enabled
+           , w.pid AS apply_worker_pid
+           , w.last_msg_receipt_time AS last_message_at
+           , pg_catalog.statement_timestamp() - w.last_msg_receipt_time AS time_since_last_message
+           , (
+                  EXTRACT(EPOCH FROM pg_catalog.statement_timestamp() - w.last_msg_receipt_time)
+                  *
+                  1000
+             )::bigint AS time_since_last_message_ms
+           , CASE WHEN d.datname = pg_catalog.current_database()
+               THEN COALESCE(t.tables_not_ready, 0)
+             END AS tables_not_ready
+           , s.subslotname AS slot_name
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        LEFT JOIN apply_workers AS w
+          ON w.subid = s.oid
+        LEFT JOIN tables_not_ready AS t
+          ON t.srsubid = s.oid
+       ORDER BY s.subenabled AND w.pid IS NULL DESC
+              , time_since_last_message DESC NULLS LAST
+              , subscription_name
+              , database_name;
+  - requires:
+      postgresql: "16"
+    statement: |
+      WITH apply_workers AS (
+          SELECT subid
+               , pid
+               , last_msg_receipt_time
+            FROM pg_catalog.pg_stat_subscription
+           WHERE relid IS NULL
+             AND leader_pid IS NULL
+             AND pid IS NOT NULL
+      )
+      , tables_not_ready AS (
+          SELECT srsubid
+               , pg_catalog.count(*) AS tables_not_ready
+            FROM pg_catalog.pg_subscription_rel
+           WHERE srsubstate != 'r'
+           GROUP BY srsubid
+      )
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , s.subpublications AS publication_names
+           , s.subenabled AS enabled
+           , w.pid AS apply_worker_pid
+           , w.last_msg_receipt_time AS last_message_at
+           , pg_catalog.statement_timestamp() - w.last_msg_receipt_time AS time_since_last_message
+           , (
+                  EXTRACT(EPOCH FROM pg_catalog.statement_timestamp() - w.last_msg_receipt_time)
+                  *
+                  1000
+             )::bigint AS time_since_last_message_ms
+           , CASE WHEN d.datname = pg_catalog.current_database()
+               THEN COALESCE(t.tables_not_ready, 0)
+             END AS tables_not_ready
+           , s.subslotname AS slot_name
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        LEFT JOIN apply_workers AS w
+          ON w.subid = s.oid
+        LEFT JOIN tables_not_ready AS t
+          ON t.srsubid = s.oid
+       ORDER BY s.subenabled AND w.pid IS NULL DESC
+              , time_since_last_message DESC NULLS LAST
+              , subscription_name
+              , database_name;
+  - requires:
+      postgresql: "19"
+    statement: |
+      WITH apply_workers AS (
+          SELECT subid
+               , pid
+               , last_msg_receipt_time
+            FROM pg_catalog.pg_stat_subscription
+           WHERE worker_type = 'apply'
+             AND pid IS NOT NULL
+      )
+      -- pg_subscription_rel also tracks sequences.
+      , tables_not_ready AS (
+          SELECT r.srsubid
+               , pg_catalog.count(*) AS tables_not_ready
+            FROM pg_catalog.pg_class AS c
+            JOIN pg_catalog.pg_subscription_rel AS r
+              ON r.srrelid = c.oid
+           WHERE r.srsubstate != 'r'
+             AND c.relkind != 'S'
+           GROUP BY r.srsubid
+      )
+      SELECT s.subname AS subscription_name
+           , d.datname AS database_name
+           , s.subpublications AS publication_names
+           , s.subenabled AS enabled
+           , w.pid AS apply_worker_pid
+           , w.last_msg_receipt_time AS last_message_at
+           , pg_catalog.statement_timestamp() - w.last_msg_receipt_time AS time_since_last_message
+           , (
+                  EXTRACT(
+                      EPOCH FROM pg_catalog.statement_timestamp() - w.last_msg_receipt_time)
+                      *
+                      1000
+             )::bigint AS time_since_last_message_ms
+           , CASE WHEN d.datname = pg_catalog.current_database()
+               THEN COALESCE(t.tables_not_ready, 0)
+             END AS tables_not_ready
+           , s.subslotname AS slot_name
+        FROM pg_catalog.pg_database AS d
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.subdbid = d.oid
+        LEFT JOIN apply_workers AS w
+          ON w.subid = s.oid
+        LEFT JOIN tables_not_ready AS t
+          ON t.srsubid = s.oid
+       ORDER BY s.subenabled AND w.pid IS NULL DESC
+              , time_since_last_message DESC NULLS LAST
+              , subscription_name
+              , database_name;

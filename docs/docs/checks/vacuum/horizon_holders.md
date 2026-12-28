@@ -61,6 +61,7 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 
 - [`activity.long_transactions`](../activity/long_transactions.md)
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
+- [`activity.prepared_transactions`](../activity/prepared_transactions.md)
 - [`replication.slots`](../replication/slots.md)
 - [`replication.standbys`](../replication/standbys.md)
 - [`vacuum.table_xid_age`](../vacuum/table_xid_age.md)

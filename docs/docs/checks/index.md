@@ -16,6 +16,7 @@ Connections, sessions, transactions, and backend activities.
 | [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
+| [`activity.prepared_transactions`](activity/prepared_transactions.md) | Lists transactions prepared for two-phase commit that are awaiting commit or rollback. |
 
 ## Locks and concurrency { #locks }
 
@@ -30,16 +31,18 @@ Blocking sessions, lock wait times, and queues.
 
 ## Replication { #replication }
 
-Replication slots, connected standbys, replay on a standby, and logical replication subscriptions.
+Replication slots, standby replay, and logical replication publications and subscriptions.
 
 | Check | What it does |
 | --- | --- |
-| [`replication.logical_decoding`](replication/logical_decoding.md) | On a publisher, shows how much each logical replication slot has decoded and how much of it spilled to disk or was streamed when decoding exceeded logical_decoding_work_mem. |
+| [`replication.logical_decoding`](replication/logical_decoding.md) | Shows how much each logical replication slot has decoded and how much of it spilled to disk or was streamed when decoding exceeded [logical_decoding_work_mem](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-LOGICAL-DECODING-WORK-MEM). |
+| [`replication.publication_tables`](replication/publication_tables.md) | Lists published tables, the columns included, and any row filters. |
+| [`replication.publications`](replication/publications.md) | Shows which publications exist and what they are configured to replicate. |
 | [`replication.slots`](replication/slots.md) | Shows how much WAL each replication slot keeps and whether it is at risk of being invalidated. |
 | [`replication.standby_replay`](replication/standby_replay.md) | On a standby, shows whether WAL is arriving from the upstream server and how far replay is behind. |
-| [`replication.standbys`](replication/standbys.md) | Shows how far each connected standby or logical replication subscriber is behind this server. |
+| [`replication.standbys`](replication/standbys.md) | Shows how far each connected standby or logical replication subscriber is behind. |
 | [`replication.subscription_errors`](replication/subscription_errors.md) | On a logical replication subscriber, counts apply errors, synchronization errors, and conflicts for each subscription. |
-| [`replication.subscription_tables`](replication/subscription_tables.md) | On a logical replication subscriber, lists tables in this database whose initial copy or catch-up has not finished. |
+| [`replication.subscription_tables`](replication/subscription_tables.md) | On a logical replication subscriber, lists tables whose initial copy or catch-up has not finished. |
 | [`replication.subscriptions`](replication/subscriptions.md) | On a logical replication subscriber, shows whether each subscription is running and receiving changes. |
 
 ## Statements { #statements }

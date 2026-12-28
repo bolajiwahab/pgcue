@@ -1,0 +1,100 @@
+---
+# yamllint disable rule:line-length
+name: Logical decoding
+description: >-
+  Shows how much each logical replication slot has decoded and how much of it spilled to disk or was
+  streamed when decoding exceeded [logical_decoding_work_mem](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-LOGICAL-DECODING-WORK-MEM).
+result: cumulative
+guidance:
+  use_when:
+    - A logical decoding consumer falls behind during large transactions, such as bulk loads or batch updates.
+    - Disk activity rises while logical decoding is busy.
+  inspect:
+    - >-
+      **spilled_bytes** compared with **decoded_bytes**. Decoded changes can spill when a connection exceeds
+      **logical_decoding_work_mem** across its transactions. Review that setting and whether streaming is enabled.
+    - >-
+      **streamed_transactions** - With streaming enabled, transactions can be sent to the consumer before
+      they commit, reducing spills to disk.
+  related:
+    - replication.slots
+    - replication.standbys
+    - replication.subscriptions
+columns:
+  - name: slot_name
+    description: Name of the logical replication slot.
+  - name: database_name
+    description: Database the slot decodes changes from.
+  - name: decoded_transactions
+    description: Number of transactions decoded for the slot's consumer.
+  - name: decoded_size
+    description: Human-readable amount of transaction data decoded, including data spilled or streamed.
+  - name: decoded_bytes
+    description: Amount of transaction data in bytes decoded, including data spilled or streamed.
+  - name: spilled_transactions
+    description: >-
+      Number of transactions, including subtransactions, whose changes spilled to disk because decoding
+      used more memory than logical_decoding_work_mem.
+  - name: spilled_size
+    description: Human-readable amount of decoded data spilled to disk.
+  - name: spilled_bytes
+    description: Amount of decoded data in bytes spilled to disk.
+  - name: streamed_transactions
+    description: >-
+      Number of transactions sent to the consumer before they committed because decoding used more
+      memory than logical_decoding_work_mem. Only happens when the consumer asks for streaming.
+  - name: streamed_size
+    description: Human-readable amount of decoded data streamed.
+  - name: streamed_bytes
+    description: Amount of decoded data in bytes streamed.
+  - name: memory_limit_exceeded_count
+    description: >-
+      Number of times decoding used more memory than logical_decoding_work_mem. NULL before
+      PostgreSQL 19.
+  - name: stats_reset
+    description: When these counts were last reset.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT s.slot_name
+           , r.database AS database_name
+           , s.total_txns AS decoded_transactions
+           , pg_catalog.pg_size_pretty(s.total_bytes) AS decoded_size
+           , s.total_bytes AS decoded_bytes
+           , s.spill_txns AS spilled_transactions
+           , pg_catalog.pg_size_pretty(s.spill_bytes) AS spilled_size
+           , s.spill_bytes AS spilled_bytes
+           , s.stream_txns AS streamed_transactions
+           , pg_catalog.pg_size_pretty(s.stream_bytes) AS streamed_size
+           , s.stream_bytes AS streamed_bytes
+           , NULL::bigint AS memory_limit_exceeded_count
+           , s.stats_reset
+        FROM pg_catalog.pg_replication_slots AS r
+        JOIN pg_catalog.pg_stat_replication_slots AS s
+          ON s.slot_name = r.slot_name
+       ORDER BY spilled_bytes DESC
+              , streamed_bytes DESC
+              , slot_name;
+  - requires:
+      postgresql: "19"
+    statement: |
+      SELECT s.slot_name
+           , r.database AS database_name
+           , s.total_txns AS decoded_transactions
+           , pg_catalog.pg_size_pretty(s.total_bytes) AS decoded_size
+           , s.total_bytes AS decoded_bytes
+           , s.spill_txns AS spilled_transactions
+           , pg_catalog.pg_size_pretty(s.spill_bytes) AS spilled_size
+           , s.spill_bytes AS spilled_bytes
+           , s.stream_txns AS streamed_transactions
+           , pg_catalog.pg_size_pretty(s.stream_bytes) AS streamed_size
+           , s.stream_bytes AS streamed_bytes
+           , s.mem_exceeded_count AS memory_limit_exceeded_count
+           , s.stats_reset
+        FROM pg_catalog.pg_replication_slots AS r
+        JOIN pg_catalog.pg_stat_replication_slots AS s
+          ON s.slot_name = r.slot_name
+       ORDER BY spilled_bytes DESC
+              , streamed_bytes DESC
+              , slot_name;

@@ -1,0 +1,120 @@
+---
+name: Replication slots
+description: Shows how much WAL each replication slot keeps and whether it is at risk of being invalidated.
+result: current
+guidance:
+  use_when:
+    - WAL storage usage is growing.
+    - A WAL consumer, such as a standby or subscriber, has stopped receiving changes.
+  inspect:
+    - >-
+      Inactive slots with growing **retained_wal_bytes** may have a disconnected consumer.
+      Slots synchronized from a primary to a standby are normally inactive.
+    - >-
+      Active logical slots with growing **retained_wal_bytes** despite little or no lag in replication.standbys.
+      Long-running or prepared transactions can retain WAL. Use activity.long_transactions to inspect open
+      transactions and activity.prepared_transactions to identify unresolved prepared transactions.
+    - >-
+      **wal_status** - extended means [max_wal_size](https://www.postgresql.org/docs/current/wal-configuration.html)
+      is exceeded, unreserved means required WAL is at risk of removal at the next checkpoint, and lost means
+      the slot can no longer be used.
+    - >-
+      **safe_wal_bytes**, the WAL that can still be written before the slot is at risk, when
+      **max_slot_wal_keep_size** is set.
+  related:
+    - replication.standbys
+    - replication.logical_decoding
+    - replication.subscriptions
+    - activity.long_transactions
+    - activity.prepared_transactions
+    - storage.wal_size
+    - wal.archiver
+columns:
+  - name: slot_name
+    description: Name of the replication slot.
+  - name: slot_type
+    description: physical for WAL streaming, or logical for decoding changes.
+  - name: database_name
+    description: Database from which the logical slot decodes changes. NULL for a physical slot.
+  - name: active
+    description: Whether the slot is in use.
+  - name: synced
+    description: Whether a slot on a standby was synchronized from its primary. NULL before PostgreSQL 17.
+  - name: inactive_since
+    description: >-
+      When the slot became inactive. For a slot synchronized from a primary to a standby, this is
+      when synchronization last stopped. NULL before PostgreSQL 17.
+      From PostgreSQL 17, NULL means the slot is active or synchronization has never been interrupted.
+  - name: wal_status
+    description: >-
+      Whether the WAL the slot needs is still available: reserved, extended, unreserved, or lost.
+  - name: retained_wal_size
+    description: Human-readable amount of WAL retained for the slot.
+  - name: retained_wal_bytes
+    description: Amount of WAL retained for the slot in bytes.
+  - name: safe_wal_size
+    description: >-
+      Human-readable amount of WAL that can be written before the slot is at risk of losing WAL it
+      needs. NULL when max_slot_wal_keep_size is not set or the slot is already lost.
+  - name: safe_wal_bytes
+    description: Amount of WAL in bytes that can be written before the slot is at risk.
+parameters:
+  active:
+    type: boolean
+    nullable: true
+    default: null
+    description: Filter slots by whether they are active. NULL returns all slots.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH wal_position AS (
+          SELECT CASE
+                   WHEN pg_catalog.pg_is_in_recovery()
+                     THEN GREATEST(pg_catalog.pg_last_wal_receive_lsn(), pg_catalog.pg_last_wal_replay_lsn())
+                   ELSE pg_catalog.pg_current_wal_lsn()
+                 END AS lsn
+      )
+      SELECT s.slot_name
+           , s.slot_type
+           , s.database AS database_name
+           , s.active
+           , NULL::boolean AS synced
+           , NULL::timestamptz AS inactive_since
+           , s.wal_status
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_wal_lsn_diff(w.lsn, s.restart_lsn)) AS retained_wal_size
+           , pg_catalog.pg_wal_lsn_diff(w.lsn, s.restart_lsn)::bigint AS retained_wal_bytes
+           , pg_catalog.pg_size_pretty(s.safe_wal_size) AS safe_wal_size
+           , s.safe_wal_size AS safe_wal_bytes
+        FROM pg_catalog.pg_replication_slots AS s
+       CROSS JOIN wal_position AS w
+       WHERE s.active = COALESCE(@active, s.active)
+       ORDER BY retained_wal_bytes DESC NULLS LAST
+              , s.slot_name;
+  - requires:
+      postgresql: "17"
+    statement: |
+      WITH wal_position AS (
+          SELECT CASE
+                   WHEN pg_catalog.pg_is_in_recovery()
+                     THEN GREATEST(pg_catalog.pg_last_wal_receive_lsn(), pg_catalog.pg_last_wal_replay_lsn())
+                   ELSE pg_catalog.pg_current_wal_lsn()
+                 END AS lsn
+      )
+      SELECT s.slot_name
+           , s.slot_type
+           , s.database AS database_name
+           , s.active
+           -- A promoted standby can retain synced = true.
+           , CASE WHEN pg_catalog.pg_is_in_recovery() THEN s.synced ELSE false END AS synced
+           , s.inactive_since
+           , s.wal_status
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_wal_lsn_diff(w.lsn, s.restart_lsn)) AS retained_wal_size
+           , pg_catalog.pg_wal_lsn_diff(w.lsn, s.restart_lsn)::bigint AS retained_wal_bytes
+           , pg_catalog.pg_size_pretty(s.safe_wal_size) AS safe_wal_size
+           , s.safe_wal_size AS safe_wal_bytes
+        FROM pg_catalog.pg_replication_slots AS s
+       CROSS JOIN wal_position AS w
+       WHERE s.active = COALESCE(@active, s.active)
+       ORDER BY retained_wal_bytes DESC NULLS LAST
+              , s.slot_name;
