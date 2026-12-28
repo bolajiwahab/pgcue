@@ -7,6 +7,8 @@ relation forks. Cluster size shows the total across all tablespaces, and
 tablespace and database sizes help locate growth before table-level checks
 identify which objects account for it.
 
+Use [`storage.wal_size`](../checks/storage/wal_size.md) and [`storage.log_size`](../checks/storage/log_size.md) to see how much space WAL and server log files occupy.
+
 ## Key concepts
 
 - Total table size includes indexes and TOAST storage.
@@ -27,6 +29,7 @@ identify which objects account for it.
 | [`storage.largest_indexes`](../checks/storage/largest_indexes.md) | Ranks user indexes by on-disk size, combining leaf indexes under their parent index. |
 | [`storage.largest_tables`](../checks/storage/largest_tables.md) | Ranks tables and materialized views by on-disk size, combining partitions under their parent table. |
 | [`storage.largest_tablespaces`](../checks/storage/largest_tablespaces.md) | Ranks the largest tablespaces in the cluster by on-disk size. |
+| [`storage.log_size`](../checks/storage/log_size.md) | Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory. |
 | [`storage.table_size`](../checks/storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
 | [`storage.tablespace_size`](../checks/storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
 | [`storage.wal_size`](../checks/storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |

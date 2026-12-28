@@ -60,6 +60,6 @@ sql:
            , reserved_slots
            , available_connections
            , pg_catalog.round(
-                 100.0 * available_connections / application_slots, 1
+                 100.0 * available_connections / application_slots, 2
              )::double precision AS available_percent
         FROM availability;

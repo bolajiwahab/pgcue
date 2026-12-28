@@ -16,6 +16,7 @@ Connections, sessions, transactions, and backend activities.
 | [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
+| [`activity.prepared_transactions`](activity/prepared_transactions.md) | Lists transactions prepared for two-phase commit that are awaiting commit or rollback. |
 
 ## Locks and concurrency { #locks }
 
@@ -28,6 +29,22 @@ Blocking sessions, lock wait times, and queues.
 | [`locks.root_blockers`](locks/root_blockers.md) | Ranks root blockers by the number of sessions waiting behind them. |
 | [`locks.waits`](locks/waits.md) | Ranks sessions by how long they have been waiting for a lock. |
 
+## Replication { #replication }
+
+Replication slots, standby replay, and logical replication publications and subscriptions.
+
+| Check | What it does |
+| --- | --- |
+| [`replication.logical_decoding`](replication/logical_decoding.md) | Shows how much each logical replication slot has decoded and how much of it spilled to disk or was streamed when decoding exceeded [logical_decoding_work_mem](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-LOGICAL-DECODING-WORK-MEM). |
+| [`replication.publication_tables`](replication/publication_tables.md) | Lists published tables, the columns included, and any row filters. |
+| [`replication.publications`](replication/publications.md) | Shows which publications exist and what they are configured to replicate. |
+| [`replication.slots`](replication/slots.md) | Shows how much WAL each replication slot keeps and whether it is at risk of being invalidated. |
+| [`replication.standby_replay`](replication/standby_replay.md) | On a standby, shows whether WAL is arriving from the upstream server and how far replay is behind. |
+| [`replication.standbys`](replication/standbys.md) | Shows how far each connected standby or logical replication subscriber is behind. |
+| [`replication.subscription_errors`](replication/subscription_errors.md) | On a logical replication subscriber, counts apply errors, synchronization errors, and conflicts for each subscription. |
+| [`replication.subscription_tables`](replication/subscription_tables.md) | On a logical replication subscriber, lists tables whose initial copy or catch-up has not finished. |
+| [`replication.subscriptions`](replication/subscriptions.md) | On a logical replication subscriber, shows whether each subscription is running and receiving changes. |
+
 ## Statements { #statements }
 
 Statement workload and query performance.
@@ -36,9 +53,17 @@ Statement workload and query performance.
 | --- | --- |
 | [`statements.top`](statements/top.md) | Ranks statements by average execution time. |
 
+## Planner statistics { #statistics }
+
+Planner statistics freshness and autoanalyze thresholds.
+
+| Check | What it does |
+| --- | --- |
+| [`statistics.autoanalyze_thresholds`](statistics/autoanalyze_thresholds.md) | Identifies tables approaching or exceeding their configured autoanalyze thresholds. |
+
 ## Storage { #storage }
 
-Cluster, tablespace, database, table, index, and write-ahead log sizes.
+Cluster, tablespace, database, table, index, WAL, and server log sizes.
 
 | Check | What it does |
 | --- | --- |
@@ -49,9 +74,24 @@ Cluster, tablespace, database, table, index, and write-ahead log sizes.
 | [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes by on-disk size, combining leaf indexes under their parent index. |
 | [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables and materialized views by on-disk size, combining partitions under their parent table. |
 | [`storage.largest_tablespaces`](storage/largest_tablespaces.md) | Ranks the largest tablespaces in the cluster by on-disk size. |
+| [`storage.log_size`](storage/log_size.md) | Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory. |
 | [`storage.table_size`](storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
 | [`storage.tablespace_size`](storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
 | [`storage.wal_size`](storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
+
+## Vacuum and freezing { #vacuum }
+
+Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what holds vacuum back.
+
+| Check | What it does |
+| --- | --- |
+| [`vacuum.autovacuum_thresholds`](vacuum/autovacuum_thresholds.md) | Identifies tables approaching or exceeding their configured autovacuum thresholds. |
+| [`vacuum.database_multixact_age`](vacuum/database_multixact_age.md) | Ranks databases by multixact ID age against freeze and failsafe thresholds and the wraparound limit. |
+| [`vacuum.database_xid_age`](vacuum/database_xid_age.md) | Ranks databases by transaction ID age against freeze and failsafe thresholds and the wraparound limit. |
+| [`vacuum.horizon_holders`](vacuum/horizon_holders.md) | Lists the sessions, prepared transactions, replication slots, and standbys that hold back dead tuple removal and transaction ID freezing. |
+| [`vacuum.multixact_members`](vacuum/multixact_members.md) | Shows how much storage multixact members use and how close it is to lowering the multixact freeze threshold. |
+| [`vacuum.table_multixact_age`](vacuum/table_multixact_age.md) | Ranks tables by multixact ID age against their freeze and failsafe thresholds. |
+| [`vacuum.table_xid_age`](vacuum/table_xid_age.md) | Ranks tables by transaction ID age against their freeze and failsafe thresholds. |
 
 ## WAL { #wal }
 

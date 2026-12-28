@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -129,7 +127,7 @@ func (runner *Runner) promptParameters(
 	check catalogue.Check,
 ) (map[string]string, action, error) {
 	values := map[string]string{}
-	for _, name := range slices.Sorted(maps.Keys(check.Parameters)) {
+	for _, name := range check.Parameters.Names() {
 		value, choice, err := runner.promptParameter(ctx, reader, name, check.Parameters[name])
 		if err != nil || choice != actionNone {
 			return nil, choice, err

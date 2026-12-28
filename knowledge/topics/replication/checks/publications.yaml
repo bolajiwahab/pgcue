@@ -1,0 +1,97 @@
+---
+name: Publications
+description: Shows which publications exist and what they are configured to replicate.
+result: current
+guidance:
+  use_when:
+    - Changes to a table are missing on the subscriber.
+    - You want to confirm that a publication includes the expected tables and operations.
+  inspect:
+    - >-
+      **all_tables** and **published_tables**. Use replication.publication_tables to identify the individual
+      tables included in a publication.
+    - >-
+      **publish_insert**, **publish_update**, **publish_delete**, and **publish_truncate**. Disabled
+      operations are excluded from ongoing replication.
+    - >-
+      **publish_via_partition_root**. When enabled, changes to partitions are published using the
+      identity and schema of their topmost ancestor included in the publication.
+  related:
+    - replication.publication_tables
+    - replication.subscriptions
+columns:
+  - name: publication_name
+    description: Name of the publication.
+  - name: all_tables
+    description: Whether the publication automatically includes all eligible tables, including future tables.
+  - name: published_tables
+    description: Number of tables included in the publication.
+  - name: all_sequences
+    description: Whether the publication automatically includes all sequences. NULL before PostgreSQL 19.
+  - name: published_sequences
+    description: Number of sequences included in the publication. NULL before PostgreSQL 19.
+  - name: publish_insert
+    description: Whether INSERT operations are published.
+  - name: publish_update
+    description: Whether UPDATE operations are published.
+  - name: publish_delete
+    description: Whether DELETE operations are published.
+  - name: publish_truncate
+    description: Whether TRUNCATE operations are published.
+  - name: publish_via_partition_root
+    description: Whether partition changes are published using the identity and schema of a published ancestor.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH table_counts AS (
+          SELECT pubname
+               , pg_catalog.count(*) AS published_tables
+            FROM pg_catalog.pg_publication_tables
+           GROUP BY pubname
+      )
+      SELECT p.pubname AS publication_name
+           , p.puballtables AS all_tables
+           , COALESCE(t.published_tables, 0) AS published_tables
+           , NULL::boolean AS all_sequences
+           , NULL::bigint AS published_sequences
+           , p.pubinsert AS publish_insert
+           , p.pubupdate AS publish_update
+           , p.pubdelete AS publish_delete
+           , p.pubtruncate AS publish_truncate
+           , p.pubviaroot AS publish_via_partition_root
+        FROM pg_catalog.pg_publication AS p
+        LEFT JOIN table_counts AS t
+          ON t.pubname = p.pubname
+       ORDER BY publication_name;
+  - requires:
+      postgresql: "19"
+    statement: |
+      WITH table_counts AS (
+          SELECT pubname
+               , pg_catalog.count(*) AS published_tables
+            FROM pg_catalog.pg_publication_tables
+           GROUP BY pubname
+      )
+      , sequence_counts AS (
+          SELECT pubname
+               , pg_catalog.count(*) AS published_sequences
+            FROM pg_catalog.pg_publication_sequences
+           GROUP BY pubname
+      )
+      SELECT p.pubname AS publication_name
+           , p.puballtables AS all_tables
+           , COALESCE(t.published_tables, 0) AS published_tables
+           , p.puballsequences AS all_sequences
+           , COALESCE(s.published_sequences, 0) AS published_sequences
+           , p.pubinsert AS publish_insert
+           , p.pubupdate AS publish_update
+           , p.pubdelete AS publish_delete
+           , p.pubtruncate AS publish_truncate
+           , p.pubviaroot AS publish_via_partition_root
+        FROM pg_catalog.pg_publication AS p
+        LEFT JOIN table_counts AS t
+          ON t.pubname = p.pubname
+        LEFT JOIN sequence_counts AS s
+          ON s.pubname = p.pubname
+       ORDER BY publication_name;

@@ -1,0 +1,57 @@
+---
+name: Multixact member storage
+description: >-
+  Shows how much storage multixact members use and how close it is to lowering the multixact freeze threshold.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Autovacuum runs anti-wraparound vacuums on tables whose multixact ID age is well below the freeze threshold.
+    - The **pg_multixact** directory is growing.
+    - Concurrent transactions lock the same rows, for example through foreign key checks or SELECT FOR SHARE.
+  inspect:
+    - >-
+      **member_threshold_percent**. Above 100, PostgreSQL can lower the freeze threshold as member storage
+      grows, reaching zero at 4 billion members.
+    - >-
+      **member_count** compared with **multixact_count**. Many members for each multixact ID means many
+      transactions lock the same rows at once.
+    - >-
+      Use vacuum.table_multixact_age to find the tables holding the oldest multixact IDs, and
+      vacuum.horizon_holders to look for long-running and prepared transactions.
+  related:
+    - vacuum.database_multixact_age
+    - vacuum.table_multixact_age
+    - vacuum.horizon_holders
+columns:
+  - name: multixact_count
+    description: >-
+      Number of multixact IDs that still exist. A multixact ID is assigned when several transactions
+      lock the same row.
+  - name: member_count
+    description: Number of members across all multixact IDs. Each member is one transaction locking the row.
+  - name: members_size
+    description: Human-readable storage used by the members in the pg_multixact/members directory.
+  - name: members_bytes
+    description: Storage in bytes used by the members in the pg_multixact/members directory.
+  - name: member_threshold
+    description: >-
+      Number of members above which PostgreSQL can lower the multixact freeze threshold.
+  - name: member_threshold_percent
+    description: member_count as a percentage of member_threshold.
+sql:
+  - requires:
+      postgresql: "19"
+    statement: |
+      -- pg_get_multixact_stats() requires a primary.
+      WITH stats AS (
+          SELECT pg_catalog.pg_get_multixact_stats() AS s
+           WHERE NOT pg_catalog.pg_is_in_recovery()
+      )
+      SELECT (s).num_mxids AS multixact_count
+           , (s).num_members AS member_count
+           , pg_catalog.pg_size_pretty((s).members_size) AS members_size
+           , (s).members_size AS members_bytes
+           , 2000000000::bigint AS member_threshold
+           , pg_catalog.round(100.0 * (s).num_members / 2000000000, 2) AS member_threshold_percent
+        FROM stats;

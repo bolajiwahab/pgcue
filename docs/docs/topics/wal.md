@@ -5,7 +5,8 @@
 PostgreSQL writes change records to the write-ahead log before modified data
 pages are persisted. WAL supports durability, crash recovery, backups, and
 replication. Generation is normal; retention grows when archiving or
-consumers cannot advance.
+consumers cannot advance. Use [`replication.slots`](../checks/replication/slots.md) when a replication slot is
+keeping WAL.
 
 ## Key concepts
 

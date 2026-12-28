@@ -15,5 +15,6 @@ key_concepts:
   - An idle session is different from a session idle in a transaction.
   - Idle-in-transaction sessions may retain locks and delay vacuum cleanup.
   - Long-running transactions can contribute to table bloat.
+  - Prepared transactions retain locks even after the session that prepared them disconnects.
   - Application names help identify connection ownership.
   - Transaction age differs from the duration of the current statement.

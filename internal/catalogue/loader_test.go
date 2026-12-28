@@ -354,6 +354,30 @@ func TestParameterYAML(t *testing.T) {
 	}
 }
 
+func TestParameterOrder(t *testing.T) {
+	content := testKnowledgeFS()
+	content["topics/activity/checks/connections.yaml"].Data = []byte(
+		strings.Replace(
+			checkYAML,
+			"SELECT 1 AS count",
+			"SELECT @schema || @table AS count LIMIT @limit",
+			1,
+		) + `parameters:
+  schema: {type: string}
+  <<:
+    - &table_parameters
+      table: {type: string}
+      limit: {type: integer}
+    - *table_parameters
+`,
+	)
+	catalog, err := loadCatalogue(content)
+	require.NoError(t, err)
+	check, ok := catalog.GetCheck("activity.connections")
+	require.True(t, ok)
+	require.Equal(t, []string{"schema", "table", "limit"}, check.Parameters.Names())
+}
+
 func TestDependencyVersionYAML(t *testing.T) {
 	for _, test := range []struct {
 		version, want string

@@ -105,23 +105,45 @@ func TestSQLSelection(t *testing.T) {
 }
 
 func TestNoCompatibleSQL(t *testing.T) {
-	check := Check{ID: "test.versioned", SQL: []SQLVariant{testVariant("14", "1.5")}}
+	supported := []SQLVariant{testVariant("14", "1.5")}
 	const prefix = "check \"test.versioned\": no compatible SQL variant for the current environment\n"
 	for _, test := range []struct {
 		name        string
+		variants    []SQLVariant
 		environment map[string]string
 		want        string
 	}{
-		{"unsupported PostgreSQL", testEnvironment("13", "1.9"), "PostgreSQL: 13\npg_stat_statements: 1.9"},
-		{"missing extension", testEnvironment("18", ""), "PostgreSQL: 18\npg_stat_statements: not installed"},
-		{"unsupported extension", testEnvironment("18", "1.2"), "PostgreSQL: 18\npg_stat_statements: 1.2"},
+		{
+			"unsupported PostgreSQL", supported, testEnvironment("13", "1.9"),
+			"PostgreSQL: 13 (needs 14 or later)\npg_stat_statements: 1.9",
+		},
+		{
+			"newer PostgreSQL",
+			[]SQLVariant{testVariant("19", ""), testVariant("16", "")},
+			testEnvironment("15", ""),
+			"PostgreSQL: 15 (needs 16 or later)",
+		},
+		{
+			"variant without PostgreSQL requirement",
+			[]SQLVariant{testVariant("19", ""), testVariant("", "1.5")},
+			testEnvironment("15", ""), "PostgreSQL: 15\npg_stat_statements: not installed",
+		},
+		{"missing extension", supported, testEnvironment("18", ""), "PostgreSQL: 18\npg_stat_statements: not installed"},
+		{"unsupported extension", supported, testEnvironment("18", "1.2"), "PostgreSQL: 18\npg_stat_statements: 1.2"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			check := Check{ID: "test.versioned", SQL: test.variants}
 			_, err := check.VariantForEnvironment(test.environment)
 			require.ErrorIs(t, err, errNoCompatibleSQL)
 			require.EqualError(t, err, prefix+test.want)
 		})
 	}
+}
+
+func TestLaterPostgreSQLVariantIsValid(t *testing.T) {
+	check := testCheck()
+	check.SQL[0].Requires = map[string]Version{PostgreSQLDependency: "19"}
+	require.NoError(t, validateCheckVariants(check))
 }
 
 func TestSQLVariantValidation(t *testing.T) {

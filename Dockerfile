@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     ./cmd/pgcue
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS pgcue
-RUN apk add --no-cache ca-certificates \
+RUN apk add --no-cache --upgrade ca-certificates busybox busybox-binsh ssl_client \
     && addgroup -S -g 10001 pgcue \
     && adduser -S -u 10001 -G pgcue pgcue
 COPY --from=build /out/pgcue /usr/local/bin/pgcue

@@ -10,6 +10,7 @@ guidance:
     - Changes in the total tablespace size between snapshots.
   related:
     - storage.wal_size
+    - storage.log_size
     - storage.largest_tablespaces
     - storage.largest_databases
 columns:

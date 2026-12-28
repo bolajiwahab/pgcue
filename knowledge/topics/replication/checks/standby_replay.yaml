@@ -1,0 +1,86 @@
+---
+name: Standby replay
+description: On a standby, shows whether WAL is arriving from the upstream server and how far replay is behind.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - Reads on this standby return stale data.
+    - You want to confirm that this standby is still receiving WAL.
+  inspect:
+    - >-
+      **receiver_status** - NULL means no WAL receiver is running, so the standby is not streaming. It may
+      be restoring WAL from an archive or unable to reach the upstream server.
+    - >-
+      **replay_pause_state** - paused means replay was stopped with pg_wal_replay_pause() and stays stopped
+      until pg_wal_replay_resume() is called.
+    - >-
+      **replay_backlog_bytes** - WAL received but not yet replayed. If it keeps growing, replay cannot keep
+      up or is waiting on queries that conflict with it.
+    - >-
+      Freezing pages during vacuum on large tables can generate substantial WAL that the standby must replay,
+      temporarily increasing **replay_backlog_bytes**.
+  related:
+    - replication.standbys
+    - replication.slots
+columns:
+  - name: receiver_status
+    description: Status of the WAL receiver, such as streaming. NULL when no WAL receiver is running.
+  - name: sender_host
+    description: Host of the server this standby streams from.
+  - name: slot_name
+    description: Replication slot this standby uses on the upstream server. NULL when it uses none.
+  - name: last_message_at
+    description: When the WAL receiver last received a message from the upstream server.
+  - name: replay_pause_state
+    description: not paused, pause requested, or paused.
+  - name: replay_backlog_size
+    description: Human-readable amount of streamed WAL received but not yet replayed.
+  - name: replay_backlog_bytes
+    description: Amount of streamed WAL in bytes received but not yet replayed. NULL before streaming starts.
+  - name: last_replayed_commit_at
+    description: Original commit time of the last transaction replayed.
+  - name: replay_delay
+    description: >-
+      Time since last_replayed_commit_at. It also grows while the primary has no new commits,
+      so read it together with replay_backlog_bytes.
+  - name: replay_delay_ms
+    description: Replay delay in milliseconds.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT w.status AS receiver_status
+           , w.sender_host
+           , w.slot_name
+           , w.last_msg_receipt_time AS last_message_at
+           , pg_catalog.pg_get_wal_replay_pause_state() AS replay_pause_state
+           , pg_catalog.pg_size_pretty(server.replay_backlog_bytes) AS replay_backlog_size
+           , server.replay_backlog_bytes
+           , pg_catalog.pg_last_xact_replay_timestamp() AS last_replayed_commit_at
+           , pg_catalog.statement_timestamp() - pg_catalog.pg_last_xact_replay_timestamp() AS replay_delay
+           , (
+                  EXTRACT(
+                      EPOCH FROM (pg_catalog.statement_timestamp() - pg_catalog.pg_last_xact_replay_timestamp())
+                  )
+                  *
+                  1000
+             )::bigint
+             AS replay_delay_ms
+        FROM (
+                  SELECT pg_catalog.pg_is_in_recovery() AS in_recovery
+                       , CASE
+                           WHEN pg_catalog.pg_last_wal_receive_lsn() IS NOT NULL
+                            AND pg_catalog.pg_last_wal_replay_lsn() IS NOT NULL
+                           THEN GREATEST(
+                                    pg_catalog.pg_wal_lsn_diff(
+                                        pg_catalog.pg_last_wal_receive_lsn()
+                                      , pg_catalog.pg_last_wal_replay_lsn()
+                                    )
+                                  , 0
+                                )::bigint
+                         END AS replay_backlog_bytes
+             ) AS server
+        LEFT JOIN pg_catalog.pg_stat_wal_receiver AS w
+          ON true
+       WHERE server.in_recovery;

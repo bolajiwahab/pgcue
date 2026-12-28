@@ -17,6 +17,7 @@ has room, check the application's connection pool and its role or database conne
 - An idle session is different from a session idle in a transaction.
 - Idle-in-transaction sessions may retain locks and delay vacuum cleanup.
 - Long-running transactions can contribute to table bloat.
+- Prepared transactions retain locks even after the session that prepared them disconnects.
 - Application names help identify connection ownership.
 - Transaction age differs from the duration of the current statement.
 
@@ -37,3 +38,4 @@ has room, check the application's connection pool and its role or database conne
 | [`activity.connections_by_client`](../checks/activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
 | [`activity.idle_transactions`](../checks/activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](../checks/activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
+| [`activity.prepared_transactions`](../checks/activity/prepared_transactions.md) | Lists transactions prepared for two-phase commit that are awaiting commit or rollback. |

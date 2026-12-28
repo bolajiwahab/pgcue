@@ -1,0 +1,84 @@
+---
+name: Publication tables
+description: Lists published tables, the columns included, and any row filters.
+result: current
+guidance:
+  use_when:
+    - Changes to particular tables, columns, or rows are missing on the subscriber.
+    - You want to confirm that a table is included in the expected publication.
+  inspect:
+    - Which publications include the table. Use replication.publications to check which operations they publish.
+    - >-
+      **published_columns** and **row_filter**. A column list or row filter can limit the data sent to the
+      subscriber.
+  related:
+    - replication.publications
+    - replication.subscriptions
+    - replication.subscription_tables
+columns:
+  - name: publication_name
+    description: Publication that includes the table.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Name of the published table.
+  - name: published_columns
+    description: Names of the columns included in the publication. NULL before PostgreSQL 15.
+  - name: row_filter
+    description: >-
+      Expression that determines which rows are published. NULL when no filter applies or before PostgreSQL 15.
+parameters:
+  publication:
+    type: string
+    nullable: true
+    default: null
+    description: Publication to inspect. Use NULL for all publications.
+  schema:
+    type: string
+    nullable: true
+    default: null
+    description: Schema containing published tables. Use NULL for all schemas.
+  table:
+    type: string
+    nullable: true
+    default: null
+    description: Name of the published table. Use NULL for all tables.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 50
+    description: Maximum number of rows to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT pubname AS publication_name
+           , schemaname AS schema_name
+           , tablename AS table_name
+           , NULL::name[] AS published_columns
+           , NULL::text AS row_filter
+        FROM pg_catalog.pg_publication_tables
+       WHERE pubname = COALESCE(@publication, pubname)
+         AND schemaname = COALESCE(@schema, schemaname)
+         AND tablename = COALESCE(@table, tablename)
+       ORDER BY publication_name
+              , schema_name
+              , table_name
+       LIMIT @limit;
+  - requires:
+      postgresql: "15"
+    statement: |
+      SELECT pubname AS publication_name
+           , schemaname AS schema_name
+           , tablename AS table_name
+           , attnames AS published_columns
+           , rowfilter AS row_filter
+        FROM pg_catalog.pg_publication_tables
+       WHERE pubname = COALESCE(@publication, pubname)
+         AND schemaname = COALESCE(@schema, schemaname)
+         AND tablename = COALESCE(@table, tablename)
+       ORDER BY publication_name
+              , schema_name
+              , table_name
+       LIMIT @limit;

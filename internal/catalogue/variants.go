@@ -47,6 +47,11 @@ func (check Check) VariantForEnvironment(environment map[string]string) (SQLVari
 			version = "not installed"
 		}
 		fmt.Fprintf(&details, "\n%s: %s", dependencyDisplayName(dependency), version)
+		if dependency == PostgreSQLDependency {
+			if needed := check.minimumPostgreSQL(); !VersionAtLeast(dependency, environment[dependency], needed) {
+				fmt.Fprintf(&details, " (needs %s or later)", needed)
+			}
+		}
 	}
 	return SQLVariant{}, fmt.Errorf(
 		"check %q: %w for the current environment%s",
@@ -54,6 +59,22 @@ func (check Check) VariantForEnvironment(environment map[string]string) (SQLVari
 		errNoCompatibleSQL,
 		details.String(),
 	)
+}
+
+// A variant without a PostgreSQL requirement accepts every supported version.
+func (check Check) minimumPostgreSQL() Version {
+	var oldest Version
+	for _, variant := range check.SQL {
+		version, required := variant.Requires[PostgreSQLDependency]
+		if !required {
+			minimum, _ := MinimumDependencyVersion(PostgreSQLDependency)
+			return minimum
+		}
+		if oldest == "" || !VersionAtLeast(PostgreSQLDependency, string(version), oldest) {
+			oldest = version
+		}
+	}
+	return oldest
 }
 
 func (variant SQLVariant) compatibleWith(environment map[string]string) bool {

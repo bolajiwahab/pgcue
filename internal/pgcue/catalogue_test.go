@@ -16,7 +16,7 @@ import (
 )
 
 // testedPostgreSQLVersions are the PostgreSQL versions in the CI test matrix.
-var testedPostgreSQLVersions = []int{14, 15, 16, 17, 18}
+var testedPostgreSQLVersions = []int{14, 15, 16, 17, 18, 19}
 
 var requiredValues = map[string]string{"schema": "public", "table": "pgcue_check", "index": "pgcue_check_pkey"}
 
@@ -46,13 +46,13 @@ func TestCatalogueOnPostgreSQL(t *testing.T) {
 	require.NoError(t, server.QueryRow(t.Context(),
 		"SELECT pg_catalog.current_setting('server_version_num')::integer / 10000").Scan(&major))
 
-	t.Run("default extension versions", func(t *testing.T) { testDefaultExtensionVersions(t, catalog) })
+	t.Run("default extension versions", func(t *testing.T) { testDefaultExtensionVersions(t, catalog, major) })
 	t.Run("minimum extension versions", func(t *testing.T) {
 		testMinimumExtensionVersions(t, catalog, server, major)
 	})
 }
 
-func testDefaultExtensionVersions(t *testing.T, catalog *catalogue.Catalogue) {
+func testDefaultExtensionVersions(t *testing.T, catalog *catalogue.Catalogue, major int) {
 	extensions := map[string]string{}
 	for _, dependency := range catalog.Dependencies() {
 		if dependency != catalogue.PostgreSQLDependency {
@@ -61,7 +61,14 @@ func testDefaultExtensionVersions(t *testing.T, catalog *catalogue.Catalogue) {
 	}
 	session := catalogueSession(t, extensions)
 	for _, check := range catalog.Checks() {
-		t.Run(check.ID, func(t *testing.T) { runCheck(t, session, check) })
+		t.Run(check.ID, func(t *testing.T) {
+			if !slices.ContainsFunc(check.SQL, func(variant catalogue.SQLVariant) bool {
+				return selects(check, variant, major)
+			}) {
+				t.Skipf("every variant needs a newer PostgreSQL version than %d", major)
+			}
+			runCheck(t, session, check)
+		})
 	}
 }
 

@@ -177,4 +177,4 @@ The exit codes follow the Nagios convention, which most monitoring systems accep
 - Run `pgcue` with no command to browse topics, checks and investigations from a menu.
 - [Running checks](running-checks.md): parameters, JSON output and scripting.
 - [Running investigations](running-investigations.md): step by step or unattended.
-- [Topics](topics.md): where to look for which problem.
+- [Topics](topics/index.md): where to look for which problem.

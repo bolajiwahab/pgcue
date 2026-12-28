@@ -1,0 +1,75 @@
+---
+name: Subscription tables
+description: On a logical replication subscriber, lists tables whose initial copy or catch-up has not finished.
+result: current
+guidance:
+  use_when:
+    - A new subscription, or a refreshed publication, has tables that are still empty or missing changes.
+    - replication.subscriptions reports tables_not_ready.
+  inspect:
+    - >-
+      Tables where **sync_worker_pid** is NULL. They are waiting for a free synchronization worker, limited
+      by max_sync_workers_per_subscription, or their worker keeps failing. Check the server log and
+      replication.subscription_errors.
+    - >-
+      **total_size** of tables in copying data. It grows while the copy makes progress.
+  related:
+    - replication.subscriptions
+    - replication.subscription_errors
+columns:
+  - name: subscription_name
+    description: Subscription the table belongs to.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table being synchronized.
+  - name: state
+    description: >-
+      initializing, copying data, finished copy, or synchronized. A synchronized table is catching up
+      with changes made during its copy, and becomes ready when the apply worker takes over.
+  - name: sync_worker_pid
+    description: Process ID of the worker synchronizing the table. NULL when no worker is running for it.
+  - name: total_size
+    description: Human-readable size of the table on the subscriber, including its indexes and TOAST storage.
+  - name: total_bytes
+    description: Size in bytes of the table on the subscriber, including its indexes and TOAST storage.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 50
+    description: Maximum number of tables to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT s.subname AS subscription_name
+           , n.nspname AS schema_name
+           , c.relname AS table_name
+           , CASE r.srsubstate
+               WHEN 'i' THEN 'initializing'
+               WHEN 'd' THEN 'copying data'
+               WHEN 'f' THEN 'finished copy'
+               WHEN 's' THEN 'synchronized'
+             END AS state
+           , w.pid AS sync_worker_pid
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_total_relation_size(c.oid)) AS total_size
+           , pg_catalog.pg_total_relation_size(c.oid) AS total_bytes
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+        JOIN pg_catalog.pg_subscription_rel AS r
+          ON r.srrelid = c.oid
+        JOIN pg_catalog.pg_subscription AS s
+          ON s.oid = r.srsubid
+        LEFT JOIN pg_catalog.pg_stat_subscription AS w
+          ON w.subid = r.srsubid
+         AND w.relid = r.srrelid
+       WHERE r.srsubstate != 'r'
+         -- From PostgreSQL 19, subscriptions also track sequences.
+         AND c.relkind != 'S'
+       ORDER BY subscription_name
+              , schema_name
+              , table_name
+       LIMIT @limit;

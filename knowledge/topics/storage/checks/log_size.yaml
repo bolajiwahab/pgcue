@@ -1,0 +1,57 @@
+---
+name: Log size
+description: Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - You want to find what is consuming disk space.
+    - PostgreSQL log files are accumulating or growing rapidly.
+  inspect:
+    - >-
+      A large or growing **total_log_bytes** and **log_file_count**. Review logging volume and log retention.
+    - Compare **oldest_log_age** with the log retention policy.
+    - >-
+      The default filename pattern matches .log, .csv, and .json files, including rotated log files.
+      Set the filename pattern to match your log names when using custom names or a shared directory.
+    - >-
+      The configured log directory. Logs sent elsewhere, such as container output or syslog, are outside
+      this measurement. PostgreSQL returns an error if the directory does not exist.
+  related:
+    - storage.cluster_size
+    - storage.wal_size
+columns:
+  - name: log_directory
+    description: Configured path to the PostgreSQL log directory.
+  - name: log_file_count
+    description: Number of files matching the filename pattern in the log directory.
+  - name: total_log_size
+    description: Human-readable combined size of the log files.
+  - name: total_log_bytes
+    description: Combined size of the log files in bytes.
+  - name: oldest_log_last_modified_at
+    description: Last modification time of the least recently modified log file. NULL when no files match.
+  - name: oldest_log_age
+    description: Time elapsed since oldest_log_last_modified_at.
+  - name: oldest_log_age_ms
+    description: Time elapsed since oldest_log_last_modified_at in milliseconds.
+parameters:
+  filename_pattern:
+    type: string
+    nullable: true
+    default: null
+    description: Regular expression matching log filenames. NULL uses the standard log filename extensions.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT pg_catalog.current_setting('log_directory') AS log_directory
+           , pg_catalog.count(*) AS log_file_count
+           , pg_catalog.pg_size_pretty(COALESCE(pg_catalog.sum(size), 0)) AS total_log_size
+           , COALESCE(pg_catalog.sum(size), 0)::bigint AS total_log_bytes
+           , pg_catalog.min(modification) AS oldest_log_last_modified_at
+           , pg_catalog.statement_timestamp() - pg_catalog.min(modification) AS oldest_log_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - pg_catalog.min(modification))) * 1000)::bigint
+             AS oldest_log_age_ms
+        FROM pg_catalog.pg_ls_logdir()
+       WHERE name ~ COALESCE(@filename_pattern, '[.](log|csv|json)([.].*)?$');

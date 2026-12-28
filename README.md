@@ -2,7 +2,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/bolajiwahab/pgcue)](https://github.com/bolajiwahab/pgcue/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/bolajiwahab/pgcue)](https://github.com/bolajiwahab/pgcue/blob/HEAD/go.mod)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%20%7C%2015%20%7C%2016%20%7C%2017%20%7C%2018-4169E1?logo=postgresql&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14--19-4169E1?logo=postgresql&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
@@ -19,7 +19,7 @@ Read the [documentation](https://bolajiwahab.github.io/pgcue) to install, connec
 
 ## What it provides
 
-- Read-only checks for connections and transactions, statement statistics, storage usage, and WAL.
+- Read-only checks for activity, locks, statements, vacuum, planner statistics, replication, storage, and WAL.
 - A guided investigation for connection exhaustion.
 - Documentation for every check, topic, and investigation, available offline.
 - Read-only sessions: pgcue never writes to, installs into, or changes your database.

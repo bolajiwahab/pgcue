@@ -1,0 +1,47 @@
+---
+name: Prepared transactions
+description: Lists transactions prepared for two-phase commit that are awaiting commit or rollback.
+result: current
+guidance:
+  use_when:
+    - A two-phase commit has not completed.
+    - Prepared transactions are holding locks, delaying vacuum or retaining WAL.
+  inspect:
+    - The oldest prepared transactions and their database and owner.
+    - >-
+      A prepared transaction retains locks even after its session disconnects. Confirm the outcome with
+      the transaction coordinator before committing or rolling it back.
+  related:
+    - activity.long_transactions
+    - locks.root_blockers
+    - vacuum.horizon_holders
+    - replication.slots
+columns:
+  - name: gid
+    description: Global identifier assigned to the prepared transaction.
+  - name: database_name
+    description: Database in which the transaction was executed.
+  - name: user_name
+    description: PostgreSQL role that owns the prepared transaction.
+  - name: prepared_at
+    description: Time at which the transaction was prepared.
+  - name: prepared_age
+    description: Time elapsed since the transaction was prepared.
+  - name: prepared_age_ms
+    description: Time elapsed since the transaction was prepared in milliseconds.
+  - name: xid_age
+    description: Age of the transaction ID, counted in assigned transaction IDs.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT gid
+           , database AS database_name
+           , owner AS user_name
+           , prepared AS prepared_at
+           , pg_catalog.statement_timestamp() - prepared AS prepared_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - prepared)) * 1000)::bigint AS prepared_age_ms
+           , pg_catalog.age(transaction) AS xid_age
+        FROM pg_catalog.pg_prepared_xacts
+       ORDER BY prepared_at
+              , gid;

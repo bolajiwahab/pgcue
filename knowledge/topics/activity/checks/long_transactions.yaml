@@ -12,6 +12,7 @@ guidance:
     - Whether the session is active or idle in the transaction.
   related:
     - activity.idle_transactions
+    - activity.prepared_transactions
 columns:
   - name: pid
     description: PostgreSQL backend process ID.

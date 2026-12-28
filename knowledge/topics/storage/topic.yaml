@@ -1,11 +1,13 @@
 ---
 name: Storage
-description: Cluster, tablespace, database, table, index, and write-ahead log sizes.
+description: Cluster, tablespace, database, table, index, WAL, and server log sizes.
 overview: |-
   PostgreSQL storage includes table data, indexes, TOAST data, and other
   relation forks. Cluster size shows the total across all tablespaces, and
   tablespace and database sizes help locate growth before table-level checks
   identify which objects account for it.
+
+  Use storage.wal_size and storage.log_size to see how much space WAL and server log files occupy.
 key_concepts:
   - Total table size includes indexes and TOAST storage.
   - Cluster size includes the shared system objects stored in pg_global.
