@@ -5,7 +5,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/bolajiwahab/pgcue)](https://github.com/bolajiwahab/pgcue/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/bolajiwahab/pgcue)](https://github.com/bolajiwahab/pgcue/blob/HEAD/go.mod)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%20%7C%2015%20%7C%2016%20%7C%2017%20%7C%2018-4169E1?logo=postgresql&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14--19-4169E1?logo=postgresql&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
 [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)](https://github.com/bolajiwahab/pgcue/actions/workflows/ci.yml)
@@ -16,18 +16,38 @@
 [![Trivy Security Scan](https://github.com/bolajiwahab/pgcue/actions/workflows/trivy.yml/badge.svg)](https://github.com/bolajiwahab/pgcue/actions/workflows/trivy.yml)
 [![Scan GitHub Actions](https://github.com/bolajiwahab/pgcue/actions/workflows/zizmor.yml/badge.svg)](https://github.com/bolajiwahab/pgcue/actions/workflows/zizmor.yml)
 
-**pgcue** bundles read-only checks for a running PostgreSQL server. See which applications hold connections, which statements cost the most, and which databases use the most disk space. Each check explains when to use it and how to read its results.
+**pgcue** bundles read-only checks for a running PostgreSQL server. Find which applications consume connections, which sessions are blocking requests, which tables need vacuum, how far replicas are behind, and what is filling the disk. Each check explains when to use it and how to read its results.
+
+For example, when checkout requests are timing out, find the root blockers holding up traffic.
 
 ```console
-$ pgcue run storage.database_size --database orders
-database_name  size   size_bytes
-─────────────  ─────  ───────────
-orders         12 GB  12884901888
+$ pgcue run locks.root_blockers
+-[ RECORD 1 ]---------------------------------------------------------------------------
+root_pid             | 109
+root_prepared_gid    | NULL
+cycle_pids           | NULL
+blocked_sessions     | 2
+blocked_applications | {checkout}
+blocked_pids         | {117,118}
+lock_targets         | {public.orders}
+state                | idle in transaction
+state_age            | 00:00:39.093874
+state_age_ms         | 39094
+transaction_age      | 00:00:41.123456
+transaction_age_ms   | 41123
+database_name        | orders
+application_name     | migration
+user_name            | deploy
+client_address       | 10.0.2.14
+query                | ALTER TABLE orders ADD COLUMN invoice_ref text;
 ```
+
+In this example, a migration session has been idle in a transaction for 39 seconds and is blocking two checkout sessions.
+Use [`locks.blocking_tree`](checks/locks/blocking_tree.md) to see the full chain.
 
 ## Features
 
-- Read-only checks for activity, statements, storage, and WAL.
+- Read-only checks for activity, locks, statements, vacuum, planner statistics, replication, storage, and WAL.
 - Documentation for every check: when to use it, what to look for, and what each column means.
 - A guided investigation that shows which applications and transactions are occupying connections.
 - SQL for each PostgreSQL version from 14, chosen to match the server.
