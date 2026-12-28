@@ -1,3 +1,17 @@
+## v0.2.0 (2026-12-28)
+
+### Feat
+
+- expand vacuum, replication, statistics, and storage diagnostics (#45)
+- add lock contention and concurrency investigation checks (#29)
+
+### Fix
+
+- **deps**: update golang:1.27.5-alpine3.24 docker digest to 73ccbb5 (#30)
+- **deps**: update go modules (#34)
+- **docker**: update alpine docker tag to v3.25.1 (#43)
+- **deps**: update go modules (#24)
+
 ## v0.1.0 (2026-12-15)
 
 ### Feat

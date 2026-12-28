@@ -7,7 +7,7 @@ import (
 )
 
 // version is updated by make release.
-const version = "0.1.0"
+const version = "0.2.0"
 
 func (app *App) printVersion(context.Context, []string, []string) error {
 	_, err := fmt.Fprintf(

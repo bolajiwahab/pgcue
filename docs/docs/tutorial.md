@@ -7,10 +7,10 @@ The checkout service is timing out while waiting for a connection to the `orders
 === "Linux"
 
     ```console
-    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.1.0/pgcue_0.1.0_linux_amd64.tar.gz
-    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.1.0/checksums.txt
+    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.2.0/pgcue_0.2.0_linux_amd64.tar.gz
+    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.2.0/checksums.txt
     $ sha256sum --check --ignore-missing checksums.txt
-    $ tar -xzf pgcue_0.1.0_linux_amd64.tar.gz
+    $ tar -xzf pgcue_0.2.0_linux_amd64.tar.gz
     $ sudo install pgcue /usr/local/bin/
     ```
 
@@ -19,10 +19,10 @@ The checkout service is timing out while waiting for a connection to the `orders
 === "macOS"
 
     ```console
-    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.1.0/pgcue_0.1.0_darwin_arm64.tar.gz
-    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.1.0/checksums.txt
+    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.2.0/pgcue_0.2.0_darwin_arm64.tar.gz
+    $ curl -LO https://github.com/bolajiwahab/pgcue/releases/download/v0.2.0/checksums.txt
     $ shasum -a 256 --check --ignore-missing checksums.txt
-    $ tar -xzf pgcue_0.1.0_darwin_arm64.tar.gz
+    $ tar -xzf pgcue_0.2.0_darwin_arm64.tar.gz
     $ sudo install pgcue /usr/local/bin/
     ```
 
@@ -33,8 +33,8 @@ The checkout service is timing out while waiting for a connection to the `orders
     In PowerShell:
 
     ```powershell
-    $base = "https://github.com/bolajiwahab/pgcue/releases/download/v0.1.0"
-    Invoke-WebRequest "$base/pgcue_0.1.0_windows_amd64.zip" -OutFile pgcue.zip
+    $base = "https://github.com/bolajiwahab/pgcue/releases/download/v0.2.0"
+    Invoke-WebRequest "$base/pgcue_0.2.0_windows_amd64.zip" -OutFile pgcue.zip
     Invoke-WebRequest "$base/checksums.txt" -OutFile checksums.txt
     (Get-FileHash pgcue.zip).Hash; Select-String windows_amd64 checksums.txt
     Expand-Archive pgcue.zip -DestinationPath "$env:LOCALAPPDATA\pgcue"
@@ -49,7 +49,7 @@ The checkout service is timing out while waiting for a connection to the `orders
     ```console
     $ docker run --rm -it \
         --env PGHOST=db.internal --env PGDATABASE=orders --env PGUSER=monitor --env PGPASSWORD \
-        ghcr.io/bolajiwahab/pgcue:0.1.0 doctor
+        ghcr.io/bolajiwahab/pgcue:0.2.0 doctor
     ```
 
     Or mount your service and password files:
@@ -60,13 +60,13 @@ The checkout service is timing out while waiting for a connection to the `orders
         --volume "$HOME/.pgpass:/pgcue/pgpass:ro" \
         --env PGSERVICEFILE=/pgcue/pg_service.conf --env PGPASSFILE=/pgcue/pgpass \
         --env PGSERVICE=orders-production \
-        ghcr.io/bolajiwahab/pgcue:0.1.0 doctor
+        ghcr.io/bolajiwahab/pgcue:0.2.0 doctor
     ```
 
     For a server on your own machine, use `PGHOST=host.docker.internal`, adding `--add-host=host.docker.internal:host-gateway` on Linux. To run the rest of this tutorial's commands unchanged, define an alias with your options:
 
     ```console
-    $ alias pgcue='docker run --rm -it --env PGHOST --env PGDATABASE --env PGUSER --env PGPASSWORD ghcr.io/bolajiwahab/pgcue:0.1.0'
+    $ alias pgcue='docker run --rm -it --env PGHOST --env PGDATABASE --env PGUSER --env PGPASSWORD ghcr.io/bolajiwahab/pgcue:0.2.0'
     ```
 
     Drop `-t` when you pipe pgcue's output to another command.
