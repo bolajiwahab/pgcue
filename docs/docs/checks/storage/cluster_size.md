@@ -46,5 +46,6 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 ## Related checks
 
 - [`storage.wal_size`](../storage/wal_size.md)
+- [`storage.log_size`](../storage/log_size.md)
 - [`storage.largest_tablespaces`](../storage/largest_tablespaces.md)
 - [`storage.largest_databases`](../storage/largest_databases.md)

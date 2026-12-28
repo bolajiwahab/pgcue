@@ -11,6 +11,6 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | [Replication](replication.md) | Replication slots, standby replay, and logical replication publications and subscriptions. |
 | [Statements](statements.md) | Statement workload and query performance. |
 | [Planner statistics](statistics.md) | Planner statistics freshness and autoanalyze thresholds. |
-| [Storage](storage.md) | Cluster, tablespace, database, table, index, and write-ahead log sizes. |
+| [Storage](storage.md) | Cluster, tablespace, database, table, index, WAL, and server log sizes. |
 | [Vacuum and freezing](vacuum.md) | Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what holds vacuum back. |
 | [WAL](wal.md) | Write-ahead log generation, archiving, and checkpoints. |

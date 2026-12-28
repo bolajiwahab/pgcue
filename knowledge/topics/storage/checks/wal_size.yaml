@@ -12,6 +12,7 @@ guidance:
     - ready_to_archive, which grows when the archiver cannot keep up with WAL generation.
   related:
     - storage.cluster_size
+    - storage.log_size
     - storage.largest_tablespaces
     - wal.archiver
     - wal.statistics

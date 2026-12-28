@@ -63,7 +63,7 @@ Planner statistics freshness and autoanalyze thresholds.
 
 ## Storage { #storage }
 
-Cluster, tablespace, database, table, index, and write-ahead log sizes.
+Cluster, tablespace, database, table, index, WAL, and server log sizes.
 
 | Check | What it does |
 | --- | --- |
@@ -74,6 +74,7 @@ Cluster, tablespace, database, table, index, and write-ahead log sizes.
 | [`storage.largest_indexes`](storage/largest_indexes.md) | Ranks user indexes by on-disk size, combining leaf indexes under their parent index. |
 | [`storage.largest_tables`](storage/largest_tables.md) | Ranks tables and materialized views by on-disk size, combining partitions under their parent table. |
 | [`storage.largest_tablespaces`](storage/largest_tablespaces.md) | Ranks the largest tablespaces in the cluster by on-disk size. |
+| [`storage.log_size`](storage/log_size.md) | Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory. |
 | [`storage.table_size`](storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
 | [`storage.tablespace_size`](storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
 | [`storage.wal_size`](storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
