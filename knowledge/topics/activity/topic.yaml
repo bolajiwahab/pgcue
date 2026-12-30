@@ -10,6 +10,8 @@ overview: |-
 
   If an application cannot connect, check server-wide capacity first. If PostgreSQL
   has room, check the application's connection pool and its role or database connection limits.
+
+  Use activity.database_workload to compare transaction outcomes and row activity over time.
 key_concepts:
   - Idle sessions still consume connection slots and backend memory, even when no queries are executing.
   - An idle session is different from a session idle in a transaction.

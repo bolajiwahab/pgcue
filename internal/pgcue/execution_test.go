@@ -68,7 +68,7 @@ func TestExecutionTimeout(t *testing.T) {
 		nil,
 		func(result postgres.Result) error { return result.Rows(func([]any) error { return nil }) },
 	)
-	require.ErrorContains(t, err, "test.timeout timed out")
+	require.EqualError(t, err, "test.timeout timed out after 20ms")
 }
 
 func TestExecutionClosesResultsWhenConsumerFails(t *testing.T) {
@@ -126,13 +126,9 @@ func TestOperationTimeoutError(t *testing.T) {
 	checkCtx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
 	defer cancel()
 	<-checkCtx.Done()
-	require.ErrorContains(t, operationError(
-		context.Background(),
-		checkCtx,
-		time.Nanosecond,
-		"operation",
-		want,
-	), "timed out after 1ns")
+	err := operationError(context.Background(), checkCtx, time.Nanosecond, "operation", want)
+	require.EqualError(t, err, "operation timed out after 1ns")
+	require.ErrorIs(t, err, want)
 }
 
 func TestSessionOperationsRejectInvalidConnections(t *testing.T) {

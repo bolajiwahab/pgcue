@@ -1,0 +1,83 @@
+---
+name: Table scan activity
+description: >-
+  Compares sequential and index scans, ranking tables by sequential rows read to identify opportunities for
+  query and index optimisation.
+result: cumulative
+guidance:
+  use_when:
+    - Queries are slow and you want to find tables that are frequently scanned.
+    - You suspect queries could benefit from more selective index access.
+  inspect:
+    - Tables with a low **index_scan_percent** and high **rows_read_sequentially**.
+    - >-
+      **rows_per_sequential_scan** and **rows_read_sequentially** to distinguish small, frequent scans
+      from scans of large tables.
+    - >-
+      If **database_stats_reset_at** is NULL or recent, compare results over a representative workload period
+      before drawing conclusions. Table and index statistics can be reset separately.
+    - Use statements.top to identify expensive queries, then inspect their execution plans.
+    - Sequential scans are often efficient when a query needs a large portion of a table.
+  related:
+    - statements.top
+    - indexes.unindexed_foreign_keys
+    - storage.table_size
+columns:
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table whose scan statistics are reported.
+  - name: sequential_scans
+    description: Number of sequential scans initiated on the table.
+  - name: index_scans
+    description: >-
+      Number of recorded index scans on the table. Zero means indexes exist but have no recorded scans.
+      NULL means the table has no indexes.
+  - name: index_scan_percent
+    description: Index scans as a percentage of all recorded sequential and index scans.
+  - name: rows_read_sequentially
+    description: Number of live rows read by sequential scans.
+  - name: rows_per_sequential_scan
+    description: Average number of rows read per sequential scan. NULL if no sequential scans are recorded.
+  - name: estimated_live_rows
+    description: Estimated number of live rows in the table.
+  - name: heap_size
+    description: Human-readable on-disk heap size.
+  - name: heap_bytes
+    description: On-disk heap size in bytes.
+  - name: database_stats_reset_at
+    description: When database-wide statistics were last reset. NULL if no reset timestamp is recorded.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of tables to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT schemaname AS schema_name
+           , relname AS table_name
+           , seq_scan AS sequential_scans
+           , idx_scan AS index_scans
+           , pg_catalog.round(
+                 100.0 * COALESCE(idx_scan, 0) / (seq_scan + COALESCE(idx_scan, 0)), 2
+             ) AS index_scan_percent
+           , seq_tup_read AS rows_read_sequentially
+           , pg_catalog.round(seq_tup_read::numeric / NULLIF(seq_scan, 0), 2) AS rows_per_sequential_scan
+           , n_live_tup AS estimated_live_rows
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_relation_size(relid)) AS heap_size
+           , pg_catalog.pg_relation_size(relid) AS heap_bytes
+           , (
+               SELECT stats_reset
+                 FROM pg_catalog.pg_stat_database
+                WHERE datname = pg_catalog.current_database()
+             ) AS database_stats_reset_at
+        FROM pg_catalog.pg_stat_user_tables
+       WHERE seq_scan + COALESCE(idx_scan, 0) > 0
+       ORDER BY rows_read_sequentially DESC
+              , schema_name
+              , table_name
+       LIMIT @limit;

@@ -10,6 +10,8 @@ guidance:
   related:
     - storage.index_size
     - storage.largest_tables
+    - indexes.unused_indexes
+    - indexes.duplicate_indexes
 columns:
   - name: schema_name
     description: Schema containing the index.

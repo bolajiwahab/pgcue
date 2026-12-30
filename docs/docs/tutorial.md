@@ -103,10 +103,11 @@ PostgreSQL readiness
   ✓ Role can read PostgreSQL monitoring views
 
 Optional extensions
+  ! pg_buffercache is not installed; unavailable: io.cached_relations
   ! pg_stat_statements is not installed; unavailable: statements.top
 ```
 
-The missing extension affects [`statements.top`](checks/statements/top.md). The connection and transaction checks can still run. See [Connecting](connecting.md) for role and extension requirements.
+The missing extensions affect [`io.cached_relations`](checks/io/cached_relations.md) and [`statements.top`](checks/statements/top.md). The connection and transaction checks can still run. See [Connecting](connecting.md) for role and extension requirements.
 
 ## Investigate
 

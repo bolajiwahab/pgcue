@@ -33,6 +33,7 @@ Current state at execution time.
 | `database_name` | Database to which the session is connected. |
 | `application_name` | Client-supplied application name. |
 | `user_name` | Connected PostgreSQL role. |
+| `client_address` | Client IP address of the connection. |
 | `idle_since` | Time at which the session entered its current idle state. |
 | `idle_duration` | Time elapsed in the current idle state. |
 | `idle_duration_ms` | Time elapsed in the current idle state in milliseconds. |

@@ -13,6 +13,7 @@ guidance:
   related:
     - activity.idle_transactions
     - activity.prepared_transactions
+    - storage.temp_files
 columns:
   - name: pid
     description: PostgreSQL backend process ID.
@@ -22,6 +23,8 @@ columns:
     description: Client-supplied application name.
   - name: user_name
     description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address of the connection.
   - name: transaction_started_at
     description: Time at which the current transaction began.
   - name: transaction_age
@@ -51,6 +54,7 @@ sql:
            , datname AS database_name
            , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
            , usename AS user_name
+           , client_addr AS client_address
            , xact_start AS transaction_started_at
            , pg_catalog.statement_timestamp() - xact_start AS transaction_age
            , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - xact_start)) * 1000)::bigint AS transaction_age_ms

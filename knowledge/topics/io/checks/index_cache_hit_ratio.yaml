@@ -1,0 +1,58 @@
+---
+name: Index cache hit ratio
+description: Shows block reads and cache hit percentages for user indexes.
+result: cumulative
+guidance:
+  use_when:
+    - io.database_cache_hit_ratio reports a database with substantial block reads.
+    - You want to identify indexes contributing to cache misses.
+  inspect:
+    - >-
+      Indexes with substantial **index_blocks_read** and low **index_cache_hit_percent**. Use statements.top
+      to investigate queries accessing their tables.
+    - Cache misses may still be served by the operating system's filesystem cache.
+  related:
+    - io.database_cache_hit_ratio
+    - io.cached_relations
+    - io.table_cache_hit_ratio
+    - statements.top
+    - storage.index_size
+columns:
+  - name: schema_name
+    description: Schema containing the index.
+  - name: table_name
+    description: Table indexed by the index.
+  - name: index_name
+    description: Index whose I/O statistics are reported.
+  - name: index_blocks_read
+    description: Index blocks read when they were not found in shared buffers.
+  - name: index_blocks_hit
+    description: Index blocks found in shared buffers.
+  - name: index_cache_hit_percent
+    description: Percentage of index block accesses satisfied by shared buffers.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of indexes to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT schemaname AS schema_name
+           , relname AS table_name
+           , indexrelname AS index_name
+           , idx_blks_read AS index_blocks_read
+           , idx_blks_hit AS index_blocks_hit
+           , pg_catalog.round(
+                 100.0 * idx_blks_hit / NULLIF(idx_blks_hit + idx_blks_read, 0), 2
+             ) AS index_cache_hit_percent
+        FROM pg_catalog.pg_statio_user_indexes
+       WHERE idx_blks_read + idx_blks_hit > 0
+       ORDER BY index_blocks_read DESC
+              , schema_name
+              , table_name
+              , index_name
+       LIMIT @limit;

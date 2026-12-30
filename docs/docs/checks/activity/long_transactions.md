@@ -34,6 +34,7 @@ Current state at execution time.
 | `database_name` | Database to which the session is connected. |
 | `application_name` | Client-supplied application name. |
 | `user_name` | Connected PostgreSQL role. |
+| `client_address` | Client IP address of the connection. |
 | `transaction_started_at` | Time at which the current transaction began. |
 | `transaction_age` | Time elapsed since the transaction began. |
 | `transaction_age_ms` | Time elapsed since the transaction began in milliseconds. |
@@ -63,6 +64,7 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
 - [`activity.prepared_transactions`](../activity/prepared_transactions.md)
+- [`storage.temp_files`](../storage/temp_files.md)
 
 
 ## Used by investigations

@@ -1,0 +1,79 @@
+---
+name: Invalid indexes
+description: Lists invalid user indexes and whether they are still maintained during writes.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - An index creation or rebuild has failed.
+    - You want to identify indexes that the query planner cannot use.
+  inspect:
+    - Indexes that remain invalid after CREATE INDEX or REINDEX finishes.
+    - Indexes undergoing concurrent creation, rebuilding, or removal are excluded.
+    - >-
+      **ready_for_writes** and **index_size_bytes** - An invalid index can still consume disk space and
+      be maintained during writes.
+    - A partitioned index may be invalid until the indexes of all its partitions are attached.
+  related:
+    - indexes.unused_indexes
+    - storage.index_size
+columns:
+  - name: schema_name
+    description: Schema containing the index.
+  - name: table_name
+    description: Table indexed by the index.
+  - name: index_name
+    description: Name of the invalid index.
+  - name: ready_for_writes
+    description: Whether the index is ready to receive changes from table writes.
+  - name: index_size
+    description: Human-readable on-disk size of the index itself. Zero for a partitioned index parent.
+  - name: index_size_bytes
+    description: On-disk size of the index itself in bytes.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of indexes to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT ni.nspname AS schema_name
+           , ct.relname AS table_name
+           , ci.relname AS index_name
+           , i.indisready AS ready_for_writes
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_table_size(ci.oid)) AS index_size
+           , pg_catalog.pg_table_size(ci.oid) AS index_size_bytes
+        FROM pg_catalog.pg_namespace AS nt
+        JOIN pg_catalog.pg_class AS ct
+          ON nt.oid = ct.relnamespace
+        JOIN pg_catalog.pg_index AS i
+          ON i.indrelid = ct.oid
+        JOIN pg_catalog.pg_class AS ci
+          ON ci.oid = i.indexrelid
+        JOIN pg_catalog.pg_namespace AS ni
+          ON ni.oid = ci.relnamespace
+        JOIN pg_catalog.pg_database AS d
+          ON d.datname = pg_catalog.current_database()
+        LEFT JOIN pg_catalog.pg_stat_progress_create_index AS p
+          ON p.datid = d.oid
+         AND p.relid = i.indrelid
+         AND p.command = 'CREATE INDEX CONCURRENTLY'
+         AND p.index_relid IN (0, i.indexrelid)
+        LEFT JOIN pg_catalog.pg_locks AS l
+          ON l.database = d.oid
+         AND l.relation = i.indexrelid
+         AND l.mode = 'ShareUpdateExclusiveLock'
+         AND l.granted
+       WHERE NOT i.indisvalid
+         AND p.pid IS NULL
+         AND l.relation IS NULL
+         AND nt.nspname != 'information_schema'
+         AND nt.nspname !~ '^pg_'
+       ORDER BY index_size_bytes DESC NULLS LAST
+              , schema_name
+              , index_name
+       LIMIT @limit;

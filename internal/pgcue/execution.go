@@ -114,9 +114,21 @@ func operationContext(ctx context.Context, timeout time.Duration) (context.Conte
 	return context.WithCancel(ctx)
 }
 
+type operationTimeoutError struct {
+	message string
+	cause   error
+}
+
+func (e *operationTimeoutError) Error() string { return e.message }
+
+func (e *operationTimeoutError) Unwrap() error { return e.cause }
+
 func operationError(ctx, operationCtx context.Context, timeout time.Duration, name string, err error) error {
 	if err != nil && ctx.Err() == nil && errors.Is(operationCtx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%s timed out after %s: %w", name, timeout, err)
+		return &operationTimeoutError{
+			message: fmt.Sprintf("%s timed out after %s", name, timeout),
+			cause:   err,
+		}
 	}
 	return err
 }

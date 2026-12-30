@@ -1,0 +1,145 @@
+---
+name: Duplicate indexes
+description: >-
+  Lists groups of valid indexes on the same table with matching definitions, including partial index predicates.
+result: snapshot
+guidance:
+  use_when:
+    - Indexes consume substantial storage or add overhead to writes.
+    - You want to identify identical indexes created by separate deployments or migrations.
+  inspect:
+    - Large groups of matching indexes and their combined on-disk size.
+    - >-
+      Indexes match when they have the same access method, uniqueness and constraint behaviour, key columns and
+      expressions in the same order, operator classes and their parameters, collations, sort order, and predicate.
+      Included columns can be in any order. Tablespace is ignored, and so are B-tree storage parameters such as
+      fillfactor, which do not change the queries an index can serve.
+    - Review constraint dependencies and replica identity before removing an index.
+    - >-
+      Duplicate partitioned indexes are reported once, at the parent. Indexes in **attached_index_names** belong to
+      a partitioned index and can only be dropped with it. When an ancestor index is a duplicate, their
+      size is already counted in its group and is not added again.
+  related:
+    - indexes.redundant_indexes
+    - indexes.unused_indexes
+    - storage.largest_indexes
+    - storage.index_size
+columns:
+  - name: schema_name
+    description: Schema containing the indexes.
+  - name: table_name
+    description: Table or partition indexed by the group.
+  - name: index_names
+    description: Names of indexes with matching definitions.
+  - name: attached_index_names
+    description: >-
+      Indexes in the group that belong to a partitioned index and can only be dropped with it. NULL when there are
+      none.
+  - name: predicate
+    description: Partial index filter. NULL for indexes without a filter.
+  - name: total_size
+    description: >-
+      Human-readable combined on-disk size, including leaf indexes and excluding storage already counted in ancestor
+      groups.
+  - name: total_bytes
+    description: Combined on-disk size in bytes, excluding storage already counted in ancestor groups.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of duplicate index groups to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    base: index_definitions.sql
+    statement: |
+      , duplicate_groups AS (
+          SELECT pg_catalog.array_agg(oid ORDER BY index_name) AS index_oids
+            FROM indexes
+           GROUP BY indrelid
+                  , key_definitions
+                  , include_columns
+                  , predicate
+                  , access_method
+                  , key_opclasses
+                  , key_opclass_parameters
+                  , key_collations
+                  , key_sort_options
+                  , indisunique
+                  , nulls_not_distinct
+                  , indimmediate
+                  , exclusion_operators
+                  , CASE WHEN access_method != 'btree' THEN reloptions END
+          HAVING pg_catalog.count(*) > 1
+      )
+      , group_descendants AS (
+          SELECT pg_catalog.array_agg(tree.relid::oid) AS descendant_oids
+            FROM duplicate_groups AS g
+           CROSS JOIN pg_catalog.unnest(g.index_oids) AS i(oid)
+            JOIN pg_catalog.pg_partition_tree(i.oid) AS tree
+              ON tree.level > 0
+           GROUP BY g.index_oids
+      )
+      , reported_members AS (
+          SELECT g.index_oids AS group_oids
+               , i.oid
+               , i.schema_name
+               , i.table_name
+               , i.index_name
+               , i.predicate
+               , i.parent_index_oid IS NOT NULL AS attached
+               , EXISTS (
+                     SELECT NULL
+                       FROM group_descendants AS d
+                      WHERE i.oid = ANY (d.descendant_oids)
+                 ) AS counted_at_ancestor
+            FROM duplicate_groups AS g
+            JOIN indexes AS i
+              ON i.oid = ANY (g.index_oids)
+           WHERE NOT EXISTS (
+               SELECT NULL
+                 FROM group_descendants AS d
+                WHERE d.descendant_oids @> g.index_oids
+           )
+      )
+      , index_sizes AS (
+          SELECT m.oid
+               , pg_catalog.sum(pg_catalog.pg_table_size(COALESCE(tree.relid, m.oid)))::bigint AS bytes
+            FROM reported_members AS m
+            LEFT JOIN pg_catalog.pg_partition_tree(m.oid) AS tree
+              ON tree.isleaf
+           WHERE NOT m.counted_at_ancestor
+           GROUP BY m.oid
+      )
+      , reported_groups AS (
+          SELECT m.schema_name
+               , m.table_name
+               , pg_catalog.array_agg(m.index_name ORDER BY m.index_name) AS index_names
+               , pg_catalog.array_agg(
+                     m.index_name ORDER BY m.index_name
+                 ) FILTER (WHERE m.attached) AS attached_index_names
+               , m.predicate
+               , COALESCE(pg_catalog.sum(s.bytes), 0)::bigint AS total_bytes
+            FROM reported_members AS m
+            LEFT JOIN index_sizes AS s
+              ON s.oid = m.oid
+           GROUP BY m.group_oids
+                  , m.schema_name
+                  , m.table_name
+                  , m.predicate
+      )
+      SELECT schema_name
+           , table_name
+           , index_names
+           , attached_index_names
+           , predicate
+           , pg_catalog.pg_size_pretty(total_bytes) AS total_size
+           , total_bytes
+        FROM reported_groups
+       ORDER BY total_bytes DESC
+              , schema_name
+              , table_name
+              , index_names
+       LIMIT @limit;

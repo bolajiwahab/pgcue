@@ -1,0 +1,17 @@
+---
+name: Indexes and scans
+description: Index validity, duplication, usage, foreign key coverage, and table scan activity.
+overview: |-
+  Indexes can reduce the work required to find rows, but they consume disk space and must be maintained
+  when tables change. Use indexes.table_scans to find tables where sequential scans account for
+  substantial work, then investigate the queries with statements.top.
+
+  Use indexes.invalid_indexes after an interrupted index operation, indexes.unindexed_foreign_keys
+  when changes to referenced rows are slow, and indexes.unused_indexes to find indexes with no recorded
+  scans. Use indexes.duplicate_indexes to identify exact matches and indexes.redundant_indexes to review
+  indexes with overlapping keys.
+key_concepts:
+  - Sequential scans are often efficient when queries need a large portion of a table.
+  - Foreign key checks may scan the referencing table if its key columns lack a suitable index.
+  - An invalid index may still consume storage and be maintained during writes.
+  - Index scan counts reflect the workload and statistics history of the connected server.

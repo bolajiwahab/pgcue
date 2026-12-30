@@ -20,6 +20,8 @@ columns:
     description: Client-supplied application name.
   - name: user_name
     description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address of the connection.
   - name: idle_since
     description: Time at which the session entered its current idle state.
   - name: idle_duration
@@ -49,6 +51,7 @@ sql:
            , datname AS database_name
            , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
            , usename AS user_name
+           , client_addr AS client_address
            , state_change AS idle_since
            , pg_catalog.statement_timestamp() - state_change AS idle_duration
            , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - state_change)) * 1000)::bigint

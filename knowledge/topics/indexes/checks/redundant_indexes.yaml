@@ -1,0 +1,192 @@
+---
+name: Potentially redundant indexes
+description: >-
+  Lists B-tree indexes covered by a wider index with the same leading keys or by a unique index on the same keys.
+  Unique candidates require a covering unique index that preserves uniqueness and has additional included columns.
+result: cumulative
+guidance:
+  use_when:
+    - Overlapping indexes consume storage or add overhead to writes.
+    - You want to review indexes after adding a multi-column index.
+  inspect:
+    - >-
+      The sizes and recorded scans of each index and its covering index. Constraint-backed covering indexes are
+      preferred, followed by the smallest on-disk size.
+    - A smaller index may still be more efficient for frequently executed queries.
+    - Indexes supporting constraints or replica identity are excluded as candidates.
+    - Review partition attachment before removing an index.
+    - Scan counts are recorded separately on each server. Check read replicas before removing an index.
+    - >-
+      If **database_stats_reset_at** is NULL or recent, compare results over a representative workload period.
+      Individual index statistics can be reset separately.
+    - Use indexes.duplicate_indexes to identify exact matches.
+  related:
+    - indexes.duplicate_indexes
+    - indexes.unused_indexes
+    - io.index_cache_hit_ratio
+    - storage.index_size
+columns:
+  - name: schema_name
+    description: Schema containing the indexes.
+  - name: table_name
+    description: Table or partition indexed by both indexes.
+  - name: index_name
+    description: Index whose keys are covered by another index.
+  - name: index_scans
+    description: Number of recorded scans across the index and its partitions.
+  - name: index_size
+    description: Human-readable on-disk size of the index, including any leaf indexes.
+  - name: index_size_bytes
+    description: On-disk size of the index in bytes.
+  - name: covering_index_name
+    description: Name of the covering index, preferring constraint-backed indexes and then the smallest on-disk size.
+  - name: covering_index_scans
+    description: Number of recorded scans across the covering index and its partitions.
+  - name: covering_index_size
+    description: Human-readable on-disk size of the covering index, including any leaf indexes.
+  - name: covering_index_size_bytes
+    description: On-disk size of the covering index in bytes.
+  - name: predicate
+    description: Partial index filter shared by both indexes. NULL for indexes without a filter.
+  - name: database_stats_reset_at
+    description: When database-wide statistics were last reset. NULL if no reset timestamp is recorded.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of indexes to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    base: index_definitions.sql
+    statement: |
+      , protected_indexes AS (
+          SELECT DISTINCT COALESCE(pg_catalog.pg_partition_root(i.indexrelid)::oid, i.indexrelid) AS root_index_oid
+            FROM pg_catalog.pg_index AS i
+           WHERE i.indisreplident
+              OR EXISTS (
+                  SELECT NULL
+                    FROM pg_catalog.pg_constraint AS con
+                   WHERE con.conindid = i.indexrelid
+              )
+      )
+      , overlapping_indexes AS (
+          SELECT s.schema_name
+               , s.table_name
+               , s.index_name
+               , l.index_name AS covering_index_name
+               , s.oid AS index_oid
+               , l.oid AS covering_index_oid
+               , s.parent_index_oid
+               , l.parent_index_oid AS covering_parent_index_oid
+               , l.constraint_name IS NOT NULL AS covering_has_constraint
+               , s.predicate
+            FROM indexes AS s
+            JOIN indexes AS l
+              ON l.indrelid = s.indrelid
+             AND (l.indnkeyatts > s.indnkeyatts OR l.indnatts > s.indnatts OR l.indisunique)
+             AND l.key_definitions[1:s.indnkeyatts] = s.key_definitions
+             AND l.key_opclasses[1:s.indnkeyatts] = s.key_opclasses
+             AND l.key_opclass_parameters[1:s.indnkeyatts] = s.key_opclass_parameters
+             AND l.key_collations[1:s.indnkeyatts] = s.key_collations
+             AND l.key_sort_options[1:s.indnkeyatts] = s.key_sort_options
+             AND l.stored_columns @> s.stored_columns
+             AND l.predicate IS NOT DISTINCT FROM s.predicate
+           WHERE s.access_method = 'btree'
+             AND l.access_method = 'btree'
+             AND (
+                 NOT s.indisunique
+                 OR (
+                     l.indisunique
+                     AND l.indnkeyatts = s.indnkeyatts
+                     AND l.indnatts > s.indnatts
+                     AND l.indimmediate
+                     AND (NOT COALESCE(s.nulls_not_distinct, false) OR COALESCE(l.nulls_not_distinct, false))
+                 )
+             )
+             AND NOT EXISTS (
+                 SELECT NULL
+                   FROM protected_indexes AS p
+                  WHERE p.root_index_oid = COALESCE(pg_catalog.pg_partition_root(s.oid)::oid, s.oid)
+             )
+      )
+      , candidates AS (
+          SELECT o.schema_name
+               , o.table_name
+               , o.index_name
+               , o.covering_index_name
+               , o.index_oid
+               , o.covering_index_oid
+               , o.covering_has_constraint
+               , o.predicate
+            FROM overlapping_indexes AS o
+           WHERE NOT EXISTS (
+               SELECT NULL
+                 FROM overlapping_indexes AS p
+                WHERE p.index_oid = o.parent_index_oid
+                  AND p.covering_index_oid = o.covering_parent_index_oid
+           )
+      )
+      , index_stats AS (
+          SELECT i.oid
+               , pg_catalog.sum(pg_catalog.pg_table_size(COALESCE(tree.relid, i.oid)))::bigint AS index_size_bytes
+               , COALESCE(pg_catalog.sum(s.idx_scan), 0)::bigint AS index_scans
+            FROM indexes AS i
+            LEFT JOIN pg_catalog.pg_partition_tree(i.oid) AS tree
+              ON tree.isleaf
+            LEFT JOIN pg_catalog.pg_stat_user_indexes AS s
+              ON s.indexrelid = COALESCE(tree.relid, i.oid)
+           WHERE i.oid IN (
+               SELECT index_oid
+                 FROM candidates
+                UNION
+               SELECT covering_index_oid
+                 FROM candidates
+           )
+           GROUP BY i.oid
+      )
+      , preferred_cover AS (
+          SELECT DISTINCT ON (c.index_oid)
+                 c.schema_name
+               , c.table_name
+               , c.index_name
+               , s.index_scans
+               , s.index_size_bytes
+               , c.covering_index_name
+               , l.index_scans AS covering_index_scans
+               , l.index_size_bytes AS covering_index_size_bytes
+               , c.predicate
+            FROM candidates AS c
+            JOIN index_stats AS s
+              ON s.oid = c.index_oid
+            JOIN index_stats AS l
+              ON l.oid = c.covering_index_oid
+           ORDER BY c.index_oid
+                  , c.covering_has_constraint DESC
+                  , l.index_size_bytes
+                  , c.covering_index_name
+      )
+      SELECT schema_name
+           , table_name
+           , index_name
+           , index_scans
+           , pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
+           , index_size_bytes
+           , covering_index_name
+           , covering_index_scans
+           , pg_catalog.pg_size_pretty(covering_index_size_bytes) AS covering_index_size
+           , covering_index_size_bytes
+           , predicate
+           , (
+               SELECT stats_reset
+                 FROM pg_catalog.pg_stat_database
+                WHERE datname = pg_catalog.current_database()
+             ) AS database_stats_reset_at
+        FROM preferred_cover
+       ORDER BY index_size_bytes DESC
+              , schema_name
+              , table_name
+              , index_name
+       LIMIT @limit;

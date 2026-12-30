@@ -1,0 +1,90 @@
+---
+name: Unindexed foreign keys
+description: Lists foreign keys without a valid, non-partial index covering their referencing columns as leading keys.
+result: current
+guidance:
+  use_when:
+    - Deleting a referenced row or updating its key is slow.
+    - You want to identify foreign keys that may require expensive scans of the referencing table.
+  inspect:
+    - Foreign keys on large referencing tables, including individual partitions.
+    - >-
+      A suitable index can reduce the work required to check referencing rows. Consider table size
+      and the workload before adding an index.
+  related:
+    - indexes.table_scans
+    - storage.table_size
+    - locks.root_blockers
+columns:
+  - name: schema_name
+    description: Schema containing the referencing table.
+  - name: table_name
+    description: Referencing table or partition.
+  - name: constraint_name
+    description: Name of the foreign key constraint.
+  - name: foreign_key_columns
+    description: Referencing columns of the foreign key in constraint order.
+  - name: heap_size
+    description: Human-readable heap size of the referencing table.
+  - name: heap_bytes
+    description: Heap size of the referencing table in bytes.
+  - name: referenced_schema_name
+    description: Schema containing the referenced table.
+  - name: referenced_table_name
+    description: Referenced table.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of foreign keys to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT n.nspname AS schema_name
+           , t.relname AS table_name
+           , f.conname AS constraint_name
+           , ARRAY(
+               SELECT a.attname
+                 FROM pg_catalog.unnest(f.conkey) WITH ORDINALITY AS k(attnum, position)
+                 JOIN pg_catalog.pg_attribute AS a
+                   ON a.attrelid = f.conrelid
+                  AND a.attnum = k.attnum
+                ORDER BY k.position
+             ) AS foreign_key_columns
+           , pg_catalog.pg_size_pretty(pg_catalog.pg_relation_size(t.oid)) AS heap_size
+           , pg_catalog.pg_relation_size(t.oid) AS heap_bytes
+           , rn.nspname AS referenced_schema_name
+           , rt.relname AS referenced_table_name
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS t
+          ON t.relnamespace = n.oid
+        JOIN pg_catalog.pg_constraint AS f
+          ON f.conrelid = t.oid
+        LEFT JOIN pg_catalog.pg_constraint AS p
+          ON p.oid = f.conparentid
+        JOIN pg_catalog.pg_class AS rt
+          ON rt.oid = f.confrelid
+        JOIN pg_catalog.pg_namespace AS rn
+          ON rn.oid = rt.relnamespace
+       WHERE f.contype = 'f'
+         AND p.conrelid IS DISTINCT FROM f.conrelid
+         AND t.relkind = 'r'
+         AND n.nspname != 'information_schema'
+         AND n.nspname !~ '^pg_'
+         AND NOT EXISTS (
+             SELECT NULL
+               FROM pg_catalog.pg_index AS i
+              WHERE i.indrelid = f.conrelid
+                AND i.indisvalid
+                AND i.indpred IS NULL
+                AND i.indnkeyatts >= pg_catalog.cardinality(f.conkey)
+                AND (i.indkey::smallint[])[0:pg_catalog.cardinality(f.conkey) - 1] @> f.conkey
+         )
+       ORDER BY heap_bytes DESC NULLS LAST
+              , schema_name
+              , table_name
+              , constraint_name
+       LIMIT @limit;

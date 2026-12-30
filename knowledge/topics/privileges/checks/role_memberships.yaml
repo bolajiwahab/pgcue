@@ -1,0 +1,80 @@
+---
+name: Role memberships
+description: Lists direct role membership grants and their options.
+result: current
+guidance:
+  use_when:
+    - You want to identify which roles have been granted to a user.
+    - You want to identify the users and roles that are members of a particular role.
+    - A user cannot access database objects despite being granted a role membership.
+  inspect:
+    - The granted role, its member, and the role that granted membership.
+    - >-
+      **inherit_option** and **set_option** to determine how the member can use the privileges of
+      the granted role.
+    - Each row shows a direct membership grant. Follow the granted roles to investigate nested memberships.
+columns:
+  - name: role_name
+    description: Name of the role granted to the member.
+  - name: member_name
+    description: Name of the user or role receiving membership.
+  - name: grantor_name
+    description: Name of the role that granted the membership.
+  - name: admin_option
+    description: Whether the member can grant membership in the role to others.
+  - name: inherit_option
+    description: >-
+      Whether the member automatically inherits the granted role's privileges. Before PostgreSQL 16,
+      this is determined by the member's INHERIT attribute.
+  - name: set_option
+    description: Whether this membership permits SET ROLE to the granted role. Always true before PostgreSQL 16.
+parameters:
+  role:
+    type: string
+    default: null
+    description: Show memberships where this role is the granted role or member. Omit to show all memberships.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT r.rolname AS role_name
+           , m.rolname AS member_name
+           , g.rolname AS grantor_name
+           , a.admin_option
+           , m.rolinherit AS inherit_option
+           , true AS set_option
+        FROM pg_catalog.pg_auth_members AS a
+        JOIN pg_catalog.pg_roles AS r
+          ON r.oid = a.roleid
+        JOIN pg_catalog.pg_roles AS m
+          ON m.oid = a.member
+        LEFT JOIN pg_catalog.pg_roles AS g
+          ON g.oid = a.grantor
+       WHERE @role::text IS NULL
+          OR r.rolname = @role::text
+          OR m.rolname = @role::text
+       ORDER BY role_name
+              , member_name
+              , grantor_name;
+  - requires:
+      postgresql: "16"
+    statement: |
+      SELECT r.rolname AS role_name
+           , m.rolname AS member_name
+           , g.rolname AS grantor_name
+           , a.admin_option
+           , a.inherit_option
+           , a.set_option
+        FROM pg_catalog.pg_auth_members AS a
+        JOIN pg_catalog.pg_roles AS r
+          ON r.oid = a.roleid
+        JOIN pg_catalog.pg_roles AS m
+          ON m.oid = a.member
+        LEFT JOIN pg_catalog.pg_roles AS g
+          ON g.oid = a.grantor
+       WHERE @role::text IS NULL
+          OR r.rolname = @role::text
+          OR m.rolname = @role::text
+       ORDER BY role_name
+              , member_name
+              , grantor_name;
