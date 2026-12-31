@@ -1,0 +1,179 @@
+---
+name: Checkpoints
+description: Shows checkpoint counts, write volume, and time spent writing and synchronizing data.
+result: cumulative
+guidance:
+  use_when:
+    - Query latency increases periodically or during sustained writes.
+    - You want to investigate frequent checkpoints.
+  inspect:
+    - >-
+      Increases in **requested_checkpoint_percent**. Frequent requested checkpoints may indicate that WAL generation
+      reaches `max_wal_size` before `checkpoint_timeout`, or that maintenance requests checkpoints explicitly.
+    - Changes in written bytes, write time, and sync time between observations with the same statistics reset time.
+    - >-
+      For mostly scheduled checkpoints under stable settings, compare **time_per_checkpoint** with
+      `checkpoint_timeout` × `checkpoint_completion_target`, the approximate pacing period for writes.
+      Skipped checkpoints lower the average before PostgreSQL 18. Use `log_checkpoints` to review individual durations.
+    - >-
+      During recovery, the checkpointer performs restartpoints. Separate restartpoint counts are available from
+      PostgreSQL 17.
+  related:
+    - wal.statistics
+    - io.background_writer
+    - io.buffer_writes
+    - storage.wal_size
+columns:
+  - name: scheduled_checkpoints
+    description: >-
+      Checkpoints scheduled by timeout, including skipped checkpoints. Includes restartpoint attempts before
+      PostgreSQL 17.
+  - name: requested_checkpoints
+    description: >-
+      Checkpoints requested outside the scheduled interval. Includes requested restartpoints before PostgreSQL 17.
+  - name: requested_checkpoint_percent
+    description: Percentage of recorded checkpoints that were requested. Zero when none are recorded.
+  - name: completed_checkpoints
+    description: Checkpoints that were performed rather than skipped. NULL before PostgreSQL 18.
+  - name: restartpoints_completed
+    description: Restartpoints performed during recovery. NULL before PostgreSQL 17.
+  - name: written_size
+    description: Human-readable cumulative size of shared buffers written during checkpoints and restartpoints.
+  - name: written_bytes
+    description: Cumulative bytes written from shared buffers during checkpoints and restartpoints.
+  - name: write_time
+    description: Total time spent in the write phase of checkpoints and restartpoints.
+  - name: write_time_ms
+    description: Total time spent in the write phase in milliseconds.
+  - name: sync_time
+    description: Total time spent synchronizing files during checkpoints and restartpoints.
+  - name: sync_time_ms
+    description: Total time spent synchronizing files in milliseconds.
+  - name: written_size_per_checkpoint
+    description: >-
+      Human-readable average size of shared buffers written per checkpoint or restartpoint. Before PostgreSQL 18, the
+      count includes skipped checkpoints, so the average is lower than the actual size when checkpoints have been
+      skipped. NULL when none are recorded.
+  - name: written_bytes_per_checkpoint
+    description: Average bytes written from shared buffers per checkpoint or restartpoint.
+  - name: time_per_checkpoint
+    description: >-
+      Average write and sync time per checkpoint or restartpoint. Before PostgreSQL 18, the count includes skipped
+      checkpoints, so the average is lower than the actual time when checkpoints have been skipped. NULL when none
+      are recorded.
+  - name: time_per_checkpoint_ms
+    description: Average write and sync time per checkpoint or restartpoint in milliseconds.
+  - name: stats_reset
+    description: When checkpointer statistics were last reset. NULL if no reset timestamp is recorded.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT checkpoints_timed AS scheduled_checkpoints
+           , checkpoints_req AS requested_checkpoints
+           , COALESCE(
+                 pg_catalog.round(
+                     100.0 * checkpoints_req / NULLIF(checkpoints_timed + checkpoints_req, 0), 2
+                 )
+               , 0
+             ) AS requested_checkpoint_percent
+           , NULL::bigint AS completed_checkpoints
+           , NULL::bigint AS restartpoints_completed
+           , pg_catalog.pg_size_pretty(
+                 buffers_checkpoint * pg_catalog.current_setting('block_size')::bigint
+             ) AS written_size
+           , buffers_checkpoint * pg_catalog.current_setting('block_size')::bigint AS written_bytes
+           , checkpoint_write_time * interval '1 millisecond' AS write_time
+           , checkpoint_write_time AS write_time_ms
+           , checkpoint_sync_time * interval '1 millisecond' AS sync_time
+           , checkpoint_sync_time AS sync_time_ms
+           -- Skipped checkpoints and restartpoints are counted, but cannot be told apart before PostgreSQL 18.
+           , pg_catalog.pg_size_pretty(
+                 buffers_checkpoint * pg_catalog.current_setting('block_size')::bigint
+                 / NULLIF(checkpoints_timed + checkpoints_req, 0)
+             ) AS written_size_per_checkpoint
+           , buffers_checkpoint * pg_catalog.current_setting('block_size')::bigint
+             / NULLIF(checkpoints_timed + checkpoints_req, 0) AS written_bytes_per_checkpoint
+           , (checkpoint_write_time + checkpoint_sync_time)
+             / NULLIF(checkpoints_timed + checkpoints_req, 0)
+             * interval '1 millisecond' AS time_per_checkpoint
+           , pg_catalog.round(
+                 ((checkpoint_write_time + checkpoint_sync_time)
+                  / NULLIF(checkpoints_timed + checkpoints_req, 0))::numeric
+               , 2
+             ) AS time_per_checkpoint_ms
+           , stats_reset
+        FROM pg_catalog.pg_stat_bgwriter;
+  - requires:
+      postgresql: "17"
+    statement: |
+      SELECT num_timed AS scheduled_checkpoints
+           , num_requested AS requested_checkpoints
+           , COALESCE(
+                 pg_catalog.round(
+                     100.0 * num_requested / NULLIF(num_timed + num_requested, 0), 2
+                 )
+               , 0
+             ) AS requested_checkpoint_percent
+           , NULL::bigint AS completed_checkpoints
+           , restartpoints_done AS restartpoints_completed
+           , pg_catalog.pg_size_pretty(
+                 buffers_written * pg_catalog.current_setting('block_size')::bigint
+             ) AS written_size
+           , buffers_written * pg_catalog.current_setting('block_size')::bigint AS written_bytes
+           , write_time * interval '1 millisecond' AS write_time
+           , write_time AS write_time_ms
+           , sync_time * interval '1 millisecond' AS sync_time
+           , sync_time AS sync_time_ms
+           -- Skipped checkpoints are counted, but cannot be told apart before PostgreSQL 18.
+           , pg_catalog.pg_size_pretty(
+                 buffers_written * pg_catalog.current_setting('block_size')::bigint
+                 / NULLIF(num_timed + num_requested + restartpoints_done, 0)
+             ) AS written_size_per_checkpoint
+           , buffers_written * pg_catalog.current_setting('block_size')::bigint
+             / NULLIF(num_timed + num_requested + restartpoints_done, 0) AS written_bytes_per_checkpoint
+           , (write_time + sync_time)
+             / NULLIF(num_timed + num_requested + restartpoints_done, 0)
+             * interval '1 millisecond' AS time_per_checkpoint
+           , pg_catalog.round(
+                 ((write_time + sync_time) / NULLIF(num_timed + num_requested + restartpoints_done, 0))::numeric
+               , 2
+             ) AS time_per_checkpoint_ms
+           , stats_reset
+        FROM pg_catalog.pg_stat_checkpointer;
+  - requires:
+      postgresql: "18"
+    statement: |
+      SELECT num_timed AS scheduled_checkpoints
+           , num_requested AS requested_checkpoints
+           , COALESCE(
+                 pg_catalog.round(
+                     100.0 * num_requested / NULLIF(num_timed + num_requested, 0), 2
+                 )
+               , 0
+             ) AS requested_checkpoint_percent
+           , num_done AS completed_checkpoints
+           , restartpoints_done AS restartpoints_completed
+           , pg_catalog.pg_size_pretty(
+                 buffers_written * pg_catalog.current_setting('block_size')::bigint
+             ) AS written_size
+           , buffers_written * pg_catalog.current_setting('block_size')::bigint AS written_bytes
+           , write_time * interval '1 millisecond' AS write_time
+           , write_time AS write_time_ms
+           , sync_time * interval '1 millisecond' AS sync_time
+           , sync_time AS sync_time_ms
+           , pg_catalog.pg_size_pretty(
+                 buffers_written * pg_catalog.current_setting('block_size')::bigint
+                 / NULLIF(num_done + restartpoints_done, 0)
+             ) AS written_size_per_checkpoint
+           , buffers_written * pg_catalog.current_setting('block_size')::bigint
+             / NULLIF(num_done + restartpoints_done, 0) AS written_bytes_per_checkpoint
+           , (write_time + sync_time)
+             / NULLIF(num_done + restartpoints_done, 0)
+             * interval '1 millisecond' AS time_per_checkpoint
+           , pg_catalog.round(
+                 ((write_time + sync_time) / NULLIF(num_done + restartpoints_done, 0))::numeric
+               , 2
+             ) AS time_per_checkpoint_ms
+           , stats_reset
+        FROM pg_catalog.pg_stat_checkpointer;

@@ -1,0 +1,67 @@
+---
+name: Database cache hit ratio
+description: Shows shared-buffer cache hits, block reads, and temporary writes for each database.
+result: cumulative
+guidance:
+  use_when:
+    - Database requests are slow and you suspect frequent reads outside shared buffers.
+    - You want to identify which databases generate the most block reads.
+  inspect:
+    - >-
+      **blocks_read** and **cache_hit_percent** together. Use io.table_cache_hit_ratio and
+      io.index_cache_hit_ratio in the affected database to identify the relations contributing to the reads.
+    - Cache misses may still be served by the operating system's filesystem cache.
+    - Review **temp_bytes** for cumulative temporary writes since **stats_reset**.
+  related:
+    - io.table_cache_hit_ratio
+    - io.index_cache_hit_ratio
+    - statements.top
+    - storage.temp_files
+columns:
+  - name: database_name
+    description: Name of the database.
+  - name: blocks_hit
+    description: Number of blocks found in PostgreSQL's shared buffers.
+  - name: blocks_read
+    description: Number of blocks read when they were not found in shared buffers.
+  - name: cache_hit_percent
+    description: >-
+      Percentage of block accesses satisfied by PostgreSQL's shared buffers. Zero when no accesses are recorded.
+  - name: temp_file_count
+    description: Number of temporary files created by queries.
+  - name: temp_size
+    description: Human-readable cumulative size of writes to temporary files.
+  - name: temp_bytes
+    description: Cumulative bytes written to temporary files.
+  - name: stats_reset
+    description: When database-wide statistics were last reset.
+parameters:
+  database:
+    type: string
+    nullable: true
+    default: ""
+    description: Database to inspect. Defaults to the connected database. Use NULL for all databases.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of databases to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT datname AS database_name
+           , blks_hit AS blocks_hit
+           , blks_read AS blocks_read
+           , COALESCE(pg_catalog.round(100.0 * blks_hit / NULLIF(blks_hit + blks_read, 0), 2), 0) AS cache_hit_percent
+           , temp_files AS temp_file_count
+           , pg_catalog.pg_size_pretty(temp_bytes) AS temp_size
+           , temp_bytes
+           , stats_reset
+        FROM pg_catalog.pg_stat_database
+       WHERE datname IS NOT NULL
+         AND (@database::text IS NULL OR datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
+       ORDER BY blocks_read DESC
+              , database_name
+       LIMIT @limit;

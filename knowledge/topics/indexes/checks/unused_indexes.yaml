@@ -1,0 +1,117 @@
+---
+name: Unused indexes
+description: >-
+  Selects non-unique user indexes with no recorded scans by estimated pages, then reports their on-disk sizes.
+result: cumulative
+guidance:
+  use_when:
+    - Indexes consume substantial storage or add overhead to writes.
+    - You want to identify indexes to review for removal.
+  inspect:
+    - Large indexes with no recorded scans.
+    - >-
+      If **database_stats_reset_at** is NULL or recent, compare results over a representative workload period
+      before drawing conclusions. Individual index statistics can be reset separately.
+    - >-
+      Before removing an index, check its usage on read replicas and whether it supports foreign key checks
+      or rarely executed queries.
+  related:
+    - indexes.duplicate_indexes
+    - indexes.redundant_indexes
+    - indexes.table_scans
+    - indexes.invalid_indexes
+    - indexes.unindexed_foreign_keys
+    - storage.largest_indexes
+columns:
+  - name: schema_name
+    description: Schema containing the index.
+  - name: table_name
+    description: Table indexed by the index.
+  - name: index_name
+    description: Index with no recorded scans, combining any attached leaf indexes.
+  - name: index_scans
+    description: Number of recorded index scans across the index and its partitions.
+  - name: index_size
+    description: Human-readable on-disk size of the index, including its leaf indexes.
+  - name: index_size_bytes
+    description: On-disk size of the index in bytes.
+  - name: database_stats_reset_at
+    description: When database-wide statistics were last reset. NULL if no reset timestamp is recorded.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of indexes to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH index_stats AS (
+          SELECT COALESCE(pg_catalog.pg_partition_root(s.indexrelid)::oid, s.indexrelid) AS index_oid
+               , pg_catalog.sum(s.idx_scan)::bigint AS index_scans
+               , pg_catalog.sum(c.relpages)::bigint AS estimated_pages
+            FROM pg_catalog.pg_stat_user_indexes AS s
+            JOIN pg_catalog.pg_class AS c
+              ON c.oid = s.indexrelid
+           GROUP BY index_oid
+      )
+      , candidates AS (
+          SELECT c.oid
+               , c.relkind
+               , n.nspname AS schema_name
+               , t.relname AS table_name
+               , c.relname AS index_name
+               , s.index_scans
+            FROM pg_catalog.pg_namespace AS n
+            JOIN pg_catalog.pg_class AS c
+              ON c.relnamespace = n.oid
+            JOIN pg_catalog.pg_index AS i
+              ON i.indexrelid = c.oid
+            JOIN pg_catalog.pg_class AS t
+              ON t.oid = i.indrelid
+            JOIN index_stats AS s
+              ON s.index_oid = c.oid
+           WHERE s.index_scans = 0
+             AND i.indisvalid
+             AND NOT i.indisunique
+             AND NOT EXISTS (
+                 SELECT NULL
+                   FROM pg_catalog.pg_constraint AS con
+                  WHERE con.conindid = i.indexrelid
+             )
+             AND n.nspname != 'information_schema'
+             AND n.nspname !~ '^pg_'
+           ORDER BY s.estimated_pages DESC
+                  , schema_name
+                  , index_name
+           LIMIT @limit
+      )
+      , sizes AS (
+          SELECT c.schema_name
+               , c.table_name
+               , c.index_name
+               , c.index_scans
+               , CASE WHEN c.relkind = 'I' THEN (
+                   SELECT COALESCE(pg_catalog.sum(pg_catalog.pg_table_size(tree.relid)), 0)::bigint
+                     FROM pg_catalog.pg_partition_tree(c.oid) AS tree
+                    WHERE tree.isleaf
+                 ) ELSE pg_catalog.pg_table_size(c.oid) END AS index_size_bytes
+            FROM candidates AS c
+      )
+      SELECT schema_name
+           , table_name
+           , index_name
+           , index_scans
+           , pg_catalog.pg_size_pretty(index_size_bytes) AS index_size
+           , index_size_bytes
+           , (
+               SELECT stats_reset
+                 FROM pg_catalog.pg_stat_database
+                WHERE datname = pg_catalog.current_database()
+             ) AS database_stats_reset_at
+        FROM sizes
+       ORDER BY index_size_bytes DESC
+              , schema_name
+              , index_name;

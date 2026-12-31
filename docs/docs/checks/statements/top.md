@@ -67,3 +67,7 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 
 - [`activity.long_transactions`](../activity/long_transactions.md)
 - [`activity.idle_transactions`](../activity/idle_transactions.md)
+- [`indexes.table_scans`](../indexes/table_scans.md)
+- [`io.table_cache_hit_ratio`](../io/table_cache_hit_ratio.md)
+- [`io.index_cache_hit_ratio`](../io/index_cache_hit_ratio.md)
+- [`storage.temp_files`](../storage/temp_files.md)

@@ -11,6 +11,8 @@ investigate connection exhaustion, transaction delays, and database maintenance 
 If an application cannot connect, check server-wide capacity first. If PostgreSQL
 has room, check the application's connection pool and its role or database connection limits.
 
+Use [`activity.database_workload`](../checks/activity/database_workload.md) to compare transaction outcomes and row activity over time.
+
 ## Key concepts
 
 - Idle sessions still consume connection slots and backend memory, even when no queries are executing.
@@ -36,6 +38,7 @@ has room, check the application's connection pool and its role or database conne
 | [`activity.connection_capacity`](../checks/activity/connection_capacity.md) | Shows how many PostgreSQL connection slots are available to applications. |
 | [`activity.connections`](../checks/activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
 | [`activity.connections_by_client`](../checks/activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
+| [`activity.database_workload`](../checks/activity/database_workload.md) | Shows transaction outcomes, row activity, and deadlocks for each database. |
 | [`activity.idle_transactions`](../checks/activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](../checks/activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
 | [`activity.prepared_transactions`](../checks/activity/prepared_transactions.md) | Lists transactions prepared for two-phase commit that are awaiting commit or rollback. |

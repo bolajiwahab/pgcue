@@ -20,7 +20,7 @@
 
 For example, when checkout requests are timing out, find the root blockers holding up traffic.
 
-```console
+```sql
 $ pgcue run locks.root_blockers
 -[ RECORD 1 ]---------------------------------------------------------------------------
 root_pid             | 109
@@ -60,7 +60,7 @@ Use [`locks.blocking_tree`](checks/locks/blocking_tree.md) to see the full chain
 
 - PostgreSQL 14 or later.
 - A role that can connect. Membership of `pg_monitor` is recommended, so that results are complete.
-- Optionally, `pg_stat_statements` for [`statements.top`](checks/statements/top.md).
+- Optionally, `pg_stat_statements` for [`statements.top`](checks/statements/top.md) and `pg_buffercache` for [`io.cached_relations`](checks/io/cached_relations.md).
 
 ## Start here
 

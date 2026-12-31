@@ -14,9 +14,36 @@ Connections, sessions, transactions, and backend activities.
 | [`activity.connection_capacity`](activity/connection_capacity.md) | Shows how many PostgreSQL connection slots are available to applications. |
 | [`activity.connections`](activity/connections.md) | Ranks application and database role pairs by client connections and shows counts by session state. |
 | [`activity.connections_by_client`](activity/connections_by_client.md) | Ranks client addresses by connection count, optionally limited to one application. |
+| [`activity.database_workload`](activity/database_workload.md) | Shows transaction outcomes, row activity, and deadlocks for each database. |
 | [`activity.idle_transactions`](activity/idle_transactions.md) | Ranks sessions by how long they have been idle in a transaction. |
 | [`activity.long_transactions`](activity/long_transactions.md) | Ranks open transactions by how long they have been open. |
 | [`activity.prepared_transactions`](activity/prepared_transactions.md) | Lists transactions prepared for two-phase commit that are awaiting commit or rollback. |
+
+## Indexes and scans { #indexes }
+
+Index validity, duplication, usage, foreign key coverage, and table scan activity.
+
+| Check | What it does |
+| --- | --- |
+| [`indexes.duplicate_indexes`](indexes/duplicate_indexes.md) | Lists groups of valid indexes on the same table with matching definitions, including partial index predicates. |
+| [`indexes.invalid_indexes`](indexes/invalid_indexes.md) | Lists invalid user indexes and whether they are still maintained during writes. |
+| [`indexes.redundant_indexes`](indexes/redundant_indexes.md) | Lists B-tree indexes covered by a wider index with the same leading keys or by a unique index on the same keys. Unique candidates require a covering unique index that preserves uniqueness and has additional included columns. |
+| [`indexes.table_scans`](indexes/table_scans.md) | Compares sequential and index scans, ranking tables by sequential rows read to identify opportunities for query and index optimisation. |
+| [`indexes.unindexed_foreign_keys`](indexes/unindexed_foreign_keys.md) | Lists foreign keys without a valid, non-partial index covering their referencing columns as leading keys. |
+| [`indexes.unused_indexes`](indexes/unused_indexes.md) | Selects non-unique user indexes with no recorded scans by estimated pages, then reports their on-disk sizes. |
+
+## I/O and caching { #io }
+
+PostgreSQL shared-buffer contents, cache hit ratios, block reads, and buffer writes.
+
+| Check | What it does |
+| --- | --- |
+| [`io.background_writer`](io/background_writer.md) | Shows cumulative shared-buffer allocation and background writer activity. |
+| [`io.buffer_writes`](io/buffer_writes.md) | Shows shared-buffer writes by process type and each type's share of total shared-buffer writes. |
+| [`io.cached_relations`](io/cached_relations.md) | Shows which application relations in the connected database occupy the most shared buffers. |
+| [`io.database_cache_hit_ratio`](io/database_cache_hit_ratio.md) | Shows shared-buffer cache hits, block reads, and temporary writes for each database. |
+| [`io.index_cache_hit_ratio`](io/index_cache_hit_ratio.md) | Shows block reads and cache hit percentages for user indexes. |
+| [`io.table_cache_hit_ratio`](io/table_cache_hit_ratio.md) | Shows heap block reads and cache hit percentages for user tables. |
 
 ## Locks and concurrency { #locks }
 
@@ -28,6 +55,14 @@ Blocking sessions, lock wait times, and queues.
 | [`locks.queues`](locks/queues.md) | Ranks lock targets by the number of waiting sessions. |
 | [`locks.root_blockers`](locks/root_blockers.md) | Ranks root blockers by the number of sessions waiting behind them. |
 | [`locks.waits`](locks/waits.md) | Ranks sessions by how long they have been waiting for a lock. |
+
+## Privileges { #privileges }
+
+Role memberships and access privileges.
+
+| Check | What it does |
+| --- | --- |
+| [`privileges.role_memberships`](privileges/role_memberships.md) | Lists direct role membership grants and their options. |
 
 ## Replication { #replication }
 
@@ -63,7 +98,7 @@ Planner statistics freshness and autoanalyze thresholds.
 
 ## Storage { #storage }
 
-Cluster, tablespace, database, table, index, WAL, and server log sizes.
+Cluster, tablespace, database, table, index, WAL, server log, and temporary file sizes.
 
 | Check | What it does |
 | --- | --- |
@@ -77,6 +112,7 @@ Cluster, tablespace, database, table, index, WAL, and server log sizes.
 | [`storage.log_size`](storage/log_size.md) | Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory. |
 | [`storage.table_size`](storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
 | [`storage.tablespace_size`](storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
+| [`storage.temp_files`](storage/temp_files.md) | Ranks processes by the size of temporary files currently on disk. |
 | [`storage.wal_size`](storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
 
 ## Vacuum and freezing { #vacuum }
@@ -95,9 +131,10 @@ Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what h
 
 ## WAL { #wal }
 
-Write-ahead log generation, archiving, and checkpoints.
+Write-ahead log generation, I/O, archiving, and checkpoints.
 
 | Check | What it does |
 | --- | --- |
 | [`wal.archiver`](wal/archiver.md) | Shows whether WAL archiving is enabled and when it last succeeded or failed. |
-| [`wal.statistics`](wal/statistics.md) | Shows how much write-ahead log the server has generated since the last statistics reset. |
+| [`wal.checkpoints`](wal/checkpoints.md) | Shows checkpoint counts, write volume, and time spent writing and synchronizing data. |
+| [`wal.statistics`](wal/statistics.md) | Shows write-ahead log generation, writes, synchronizations, and I/O timings. |

@@ -1,0 +1,35 @@
+---
+name: Background writer
+description: Shows cumulative shared-buffer allocation and background writer activity.
+result: cumulative
+guidance:
+  use_when:
+    - Write-heavy workloads experience intermittent I/O delays.
+    - You want to understand whether the background writer is keeping up with buffer allocation.
+  inspect:
+    - Changes in buffers allocated and written between observations with the same **stats_reset**.
+    - Frequent increases in **write_limit_events** indicate that the background writer reaches `bgwriter_lru_maxpages`.
+    - Use wal.checkpoints to investigate checkpoint write activity alongside background writes.
+  related:
+    - io.buffer_writes
+    - wal.checkpoints
+    - io.database_cache_hit_ratio
+    - io.cached_relations
+columns:
+  - name: buffers_allocated
+    description: Shared buffers allocated across the server.
+  - name: buffers_written
+    description: Shared buffers written by the background writer.
+  - name: write_limit_events
+    description: Times the background writer stopped a cleaning scan after reaching its write limit.
+  - name: stats_reset
+    description: When background writer statistics were last reset. NULL if no reset timestamp is recorded.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT buffers_alloc AS buffers_allocated
+           , buffers_clean AS buffers_written
+           , maxwritten_clean AS write_limit_events
+           , stats_reset
+        FROM pg_catalog.pg_stat_bgwriter;

@@ -1,0 +1,54 @@
+---
+name: Table cache hit ratio
+description: Shows heap block reads and cache hit percentages for user tables.
+result: cumulative
+guidance:
+  use_when:
+    - io.database_cache_hit_ratio reports a database with substantial block reads.
+    - You want to identify tables whose heap pages contribute to cache misses.
+  inspect:
+    - >-
+      Tables with substantial heap block reads and low cache hit percentages. Use statements.top
+      to investigate queries accessing them.
+    - Cache misses may still be served by the operating system's filesystem cache.
+  related:
+    - io.database_cache_hit_ratio
+    - io.cached_relations
+    - io.index_cache_hit_ratio
+    - statements.top
+    - indexes.table_scans
+columns:
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table or individual partition.
+  - name: heap_blocks_read
+    description: Heap blocks read when they were not found in shared buffers.
+  - name: heap_blocks_hit
+    description: Heap blocks found in shared buffers.
+  - name: heap_cache_hit_percent
+    description: Percentage of heap block accesses satisfied by shared buffers.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of tables to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT schemaname AS schema_name
+           , relname AS table_name
+           , heap_blks_read AS heap_blocks_read
+           , heap_blks_hit AS heap_blocks_hit
+           , pg_catalog.round(
+                 100.0 * heap_blks_hit / NULLIF(heap_blks_hit + heap_blks_read, 0), 2
+             ) AS heap_cache_hit_percent
+        FROM pg_catalog.pg_statio_user_tables
+       WHERE heap_blks_read + heap_blks_hit > 0
+       ORDER BY heap_blks_read DESC
+              , schema_name
+              , table_name
+       LIMIT @limit;

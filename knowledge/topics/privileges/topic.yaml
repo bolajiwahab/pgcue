@@ -1,0 +1,15 @@
+---
+name: Privileges
+description: Role memberships and access privileges.
+overview: |-
+  PostgreSQL grants membership in a role to users or other roles. Membership can give users access to
+  privileges granted to that role, depending on how the membership is configured.
+
+  Use privileges.role_memberships to see which roles have been granted to a user or which users and
+  roles are members of a particular role.
+key_concepts:
+  - Roles and role memberships are shared across all databases in a cluster.
+  - Roles can be members of other roles, so users may receive privileges through multiple membership grants.
+  - >-
+    Membership options determine whether privileges are inherited, a role can be assumed, or membership can be
+    granted to others.

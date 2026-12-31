@@ -1,0 +1,104 @@
+---
+name: Temporary files
+description: Ranks processes by the size of temporary files currently on disk.
+requires_monitor: true
+result: snapshot
+guidance:
+  use_when:
+    - Temporary file usage is consuming disk space.
+    - Slow queries may be spilling sorts or hashes to disk.
+  inspect:
+    - The queries and tablespaces associated with large **temp_bytes** values.
+    - >-
+      When **state** is idle or idle in transaction, the files usually belong to an open cursor, and
+      **query** shows the session's last statement rather than the one that created them. Cancelling
+      does not release them. Closing the cursor or terminating the session does.
+    - '**leader_pid** identifies the session responsible for a parallel worker.'
+    - >-
+      If **possibly_orphaned** remains true across runs, the files may be orphaned after a crash. Ensure
+      `remove_temp_files_after_crash` is enabled for cleanup during crash recovery. Persistent orphaned files
+      can be removed during a planned restart.
+    - >-
+      Parallel hash joins and parallel index builds keep their temporary files in subdirectories,
+      which this check cannot see, so their usage is missing from the results even while it fills
+      the disk. Temporary tables are also outside its scope.
+  related:
+    - statements.top
+    - storage.largest_tablespaces
+    - activity.long_transactions
+columns:
+  - name: pid
+    description: Process ID that created the temporary files.
+  - name: leader_pid
+    description: Process ID of the parallel query leader, when applicable.
+  - name: database_name
+    description: Database of the process that owns the temporary files.
+  - name: temp_tablespace
+    description: Tablespace containing the temporary files.
+  - name: temp_size
+    description: Human-readable combined temporary file size.
+  - name: temp_bytes
+    description: Combined size of the temporary files in bytes.
+  - name: possibly_orphaned
+    description: Whether the process that created the files appears to have ended.
+  - name: application_name
+    description: Client-supplied application name.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address of the connection.
+  - name: query_age
+    description: Time elapsed since the current or most recent query started.
+  - name: query_age_ms
+    description: Time elapsed since the current or most recent query started in milliseconds.
+  - name: state
+    description: Current process state.
+  - name: query
+    description: Most recently observed statement in the process.
+parameters:
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of process and tablespace combinations to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH temp_files AS (
+          SELECT pg_catalog.substring(f.name, '^pgsql_tmp([0-9]+)[.][0-9]+$')::integer AS pid
+               , t.spcname AS temp_tablespace
+               , pg_catalog.sum(f.size)::bigint AS temp_bytes
+            FROM pg_catalog.pg_tablespace AS t
+           CROSS JOIN LATERAL pg_catalog.pg_ls_tmpdir(t.oid) AS f
+           -- pg_ls_tmpdir maps pg_global to pg_default's directory, so scanning both would count files twice.
+           WHERE t.spcname != 'pg_global'
+             AND f.name ~ '^pgsql_tmp[0-9]+[.][0-9]+$'
+           GROUP BY pid
+                  , t.spcname
+      )
+      SELECT f.pid
+           , a.leader_pid
+           , a.datname AS database_name
+           , f.temp_tablespace
+           , pg_catalog.pg_size_pretty(f.temp_bytes) AS temp_size
+           , f.temp_bytes
+           , a.pid IS NULL AS possibly_orphaned
+           , CASE WHEN a.pid IS NOT NULL
+               THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
+             END AS application_name
+           , a.usename AS user_name
+           , a.client_addr AS client_address
+           , pg_catalog.statement_timestamp() - a.query_start AS query_age
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.query_start)) * 1000)::bigint AS query_age_ms
+           , a.state
+           , a.query
+        FROM temp_files AS f
+        LEFT JOIN pg_catalog.pg_stat_activity AS a
+          ON a.pid = f.pid
+       WHERE f.pid != pg_catalog.pg_backend_pid()
+       ORDER BY f.temp_bytes DESC
+              , f.pid
+              , f.temp_tablespace
+       LIMIT @limit;

@@ -33,13 +33,16 @@ Some checks may return incomplete results or fail with a permission error when m
 GRANT pg_monitor TO monitor;
 ```
 
+Use [`privileges.role_memberships`](checks/privileges/role_memberships.md) to review direct role grants.
+
 ## Optional extensions
 
 | Extension | Needed by |
 | --- | --- |
+| `pg_buffercache` | [`io.cached_relations`](checks/io/cached_relations.md) |
 | `pg_stat_statements` | [`statements.top`](checks/statements/top.md) |
 
-Create `pg_stat_statements` in the database pgcue connects to. It must also be in `shared_preload_libraries`, which needs a restart.
+Create the optional extensions in the database pgcue connects to. `pg_stat_statements` must also be in `shared_preload_libraries`, which needs a restart.
 
 ## Server versions
 

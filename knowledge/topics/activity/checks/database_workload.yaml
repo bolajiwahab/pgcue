@@ -1,0 +1,78 @@
+---
+name: Database workload
+description: Shows transaction outcomes, row activity, and deadlocks for each database.
+result: cumulative
+guidance:
+  use_when:
+    - Applications report an increase in failed or rolled-back transactions.
+    - You want to understand changes in database workload.
+  inspect:
+    - Increasing **rollback_percent** alongside commit and rollback counts. Some applications roll back intentionally.
+    - Changes in tuple activity between observations with the same **stats_reset**.
+    - Increases in **deadlocks**. Review database logs for details and use locks.blocking_tree for live contention.
+  related:
+    - activity.long_transactions
+    - statements.top
+    - locks.blocking_tree
+    - io.database_cache_hit_ratio
+columns:
+  - name: database_name
+    description: Name of the database.
+  - name: commits
+    description: Transactions committed since statistics were reset.
+  - name: rollbacks
+    description: Transactions rolled back since statistics were reset.
+  - name: rollback_percent
+    description: Percentage of transactions rolled back. Zero when no transactions are recorded.
+  - name: tuples_returned
+    description: Live rows fetched by sequential scans and index entries returned by index scans.
+  - name: tuples_fetched
+    description: Live rows fetched by index scans.
+  - name: tuples_inserted
+    description: Rows inserted by queries.
+  - name: tuples_updated
+    description: Rows updated by queries.
+  - name: tuples_deleted
+    description: Rows deleted by queries.
+  - name: deadlocks
+    description: Deadlocks detected in the database.
+  - name: stats_reset
+    description: When database-wide statistics were last reset. NULL if no reset timestamp is recorded.
+parameters:
+  database:
+    type: string
+    nullable: true
+    default: ""
+    description: Database to inspect. Defaults to the connected database. Use NULL for all databases.
+  limit:
+    type: integer
+    minimum: 1
+    nullable: true
+    default: 20
+    description: Maximum number of databases to show. Use NULL for no limit.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT datname AS database_name
+           , xact_commit AS commits
+           , xact_rollback AS rollbacks
+           , COALESCE(
+                 pg_catalog.round(
+                     100.0 * xact_rollback / NULLIF(xact_commit + xact_rollback, 0), 2
+                 )
+               , 0
+             ) AS rollback_percent
+           , tup_returned AS tuples_returned
+           , tup_fetched AS tuples_fetched
+           , tup_inserted AS tuples_inserted
+           , tup_updated AS tuples_updated
+           , tup_deleted AS tuples_deleted
+           , deadlocks
+           , stats_reset
+        FROM pg_catalog.pg_stat_database
+       WHERE datname IS NOT NULL
+         AND (@database::text IS NULL OR datname = COALESCE(NULLIF(@database, ''), pg_catalog.current_database()))
+       ORDER BY rollbacks DESC
+              , database_name
+       LIMIT @limit;

@@ -14,6 +14,10 @@ guidance:
   related:
     - activity.long_transactions
     - activity.idle_transactions
+    - indexes.table_scans
+    - io.table_cache_hit_ratio
+    - io.index_cache_hit_ratio
+    - storage.temp_files
 columns:
   - name: query_id
     description: PostgreSQL identifier for the normalized statement.

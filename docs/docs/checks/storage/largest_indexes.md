@@ -51,3 +51,5 @@ Point-in-time measurement at execution time.
 
 - [`storage.index_size`](../storage/index_size.md)
 - [`storage.largest_tables`](../storage/largest_tables.md)
+- [`indexes.unused_indexes`](../indexes/unused_indexes.md)
+- [`indexes.duplicate_indexes`](../indexes/duplicate_indexes.md)

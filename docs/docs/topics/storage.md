@@ -8,6 +8,7 @@ tablespace and database sizes help locate growth before table-level checks
 identify which objects account for it.
 
 Use [`storage.wal_size`](../checks/storage/wal_size.md) and [`storage.log_size`](../checks/storage/log_size.md) to see how much space WAL and server log files occupy.
+Use [`storage.temp_files`](../checks/storage/temp_files.md) to identify processes currently using temporary file storage.
 
 ## Key concepts
 
@@ -32,4 +33,5 @@ Use [`storage.wal_size`](../checks/storage/wal_size.md) and [`storage.log_size`]
 | [`storage.log_size`](../checks/storage/log_size.md) | Shows the count, total size, and oldest age of matching files in PostgreSQL's configured log directory. |
 | [`storage.table_size`](../checks/storage/table_size.md) | Breaks down heap, TOAST, and index storage for a named table, partition, or materialized view. For a partitioned table, it totals the leaf partitions. |
 | [`storage.tablespace_size`](../checks/storage/tablespace_size.md) | Ranks tablespaces by on-disk size or shows the size of one tablespace. |
+| [`storage.temp_files`](../checks/storage/temp_files.md) | Ranks processes by the size of temporary files currently on disk. |
 | [`storage.wal_size`](../checks/storage/wal_size.md) | Shows how much write-ahead log is currently retained on disk in pg_wal. |
