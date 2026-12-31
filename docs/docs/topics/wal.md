@@ -8,7 +8,8 @@ replication. Generation is normal; retention grows when archiving or
 consumers cannot advance. Use [`replication.slots`](../checks/replication/slots.md) when a replication slot is
 keeping WAL.
 
-Use [`wal.checkpoints`](../checks/wal/checkpoints.md) to investigate frequent checkpoints and periods of write pressure.
+Use [`wal.statistics`](../checks/wal/statistics.md) to inspect WAL generation and I/O activity, and [`wal.checkpoints`](../checks/wal/checkpoints.md) to investigate frequent
+checkpoints and periods of write pressure.
 
 ## Key concepts
 
@@ -22,5 +23,5 @@ Use [`wal.checkpoints`](../checks/wal/checkpoints.md) to investigate frequent ch
 | Check | What it does |
 | --- | --- |
 | [`wal.archiver`](../checks/wal/archiver.md) | Shows whether WAL archiving is enabled and when it last succeeded or failed. |
-| [`wal.checkpoints`](../checks/wal/checkpoints.md) | Shows checkpoint frequency, write volume, and time spent writing and synchronizing data. |
-| [`wal.statistics`](../checks/wal/statistics.md) | Shows how much write-ahead log the server has generated since the last statistics reset. |
+| [`wal.checkpoints`](../checks/wal/checkpoints.md) | Shows checkpoint counts, write volume, and time spent writing and synchronizing data. |
+| [`wal.statistics`](../checks/wal/statistics.md) | Shows write-ahead log generation, writes, synchronizations, and I/O timings. |

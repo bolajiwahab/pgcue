@@ -34,11 +34,12 @@ Index validity, duplication, usage, foreign key coverage, and table scan activit
 
 ## I/O and caching { #io }
 
-PostgreSQL shared-buffer contents, cache hit ratios, and block reads.
+PostgreSQL shared-buffer contents, cache hit ratios, block reads, and buffer writes.
 
 | Check | What it does |
 | --- | --- |
 | [`io.background_writer`](io/background_writer.md) | Shows cumulative shared-buffer allocation and background writer activity. |
+| [`io.buffer_writes`](io/buffer_writes.md) | Shows shared-buffer writes by process type and each type's share of total shared-buffer writes. |
 | [`io.cached_relations`](io/cached_relations.md) | Shows which application relations in the connected database occupy the most shared buffers. |
 | [`io.database_cache_hit_ratio`](io/database_cache_hit_ratio.md) | Shows shared-buffer cache hits, block reads, and temporary writes for each database. |
 | [`io.index_cache_hit_ratio`](io/index_cache_hit_ratio.md) | Shows block reads and cache hit percentages for user indexes. |
@@ -130,10 +131,10 @@ Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what h
 
 ## WAL { #wal }
 
-Write-ahead log generation, archiving, and checkpoints.
+Write-ahead log generation, I/O, archiving, and checkpoints.
 
 | Check | What it does |
 | --- | --- |
 | [`wal.archiver`](wal/archiver.md) | Shows whether WAL archiving is enabled and when it last succeeded or failed. |
-| [`wal.checkpoints`](wal/checkpoints.md) | Shows checkpoint frequency, write volume, and time spent writing and synchronizing data. |
-| [`wal.statistics`](wal/statistics.md) | Shows how much write-ahead log the server has generated since the last statistics reset. |
+| [`wal.checkpoints`](wal/checkpoints.md) | Shows checkpoint counts, write volume, and time spent writing and synchronizing data. |
+| [`wal.statistics`](wal/statistics.md) | Shows write-ahead log generation, writes, synchronizations, and I/O timings. |

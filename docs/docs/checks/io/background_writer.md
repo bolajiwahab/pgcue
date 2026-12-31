@@ -44,6 +44,7 @@ Cumulative statistics since PostgreSQL last reset the relevant counters.
 
 ## Related checks
 
+- [`io.buffer_writes`](../io/buffer_writes.md)
 - [`wal.checkpoints`](../wal/checkpoints.md)
 - [`io.database_cache_hit_ratio`](../io/database_cache_hit_ratio.md)
 - [`io.cached_relations`](../io/cached_relations.md)

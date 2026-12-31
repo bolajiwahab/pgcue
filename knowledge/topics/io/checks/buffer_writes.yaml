@@ -1,0 +1,188 @@
+---
+name: Buffer writes
+description: Shows shared-buffer writes by process type and each type's share of total shared-buffer writes.
+result: cumulative
+guidance:
+  use_when:
+    - Query latency rises during write-heavy workloads.
+    - >-
+      You want to know whether client backends write dirty buffers themselves instead of leaving them to the
+      background writer and checkpointer.
+  inspect:
+    - >-
+      Increases in **written_bytes** and **write_percent** for client backends during sustained load can indicate
+      buffer pressure or insufficient background cleaning. See **write_limit_events** in io.background_writer.
+    - >-
+      Writes during vacuum and bulk operations using buffer rings are expected. Compare **ring_buffer_written_bytes**
+      with total writes. Other writes can occur during maintenance such as moving tables.
+    - >-
+      Before PostgreSQL 16, backend write volume is approximate because the counter includes relation extensions and
+      other synchronization requests.
+    - >-
+      **fsyncs** by client backends can indicate that the checkpointer's request queue was full, requiring backends
+      to synchronize files themselves.
+    - >-
+      Write and fsync timing is available from PostgreSQL 16 and is recorded only while `track_io_timing` is enabled.
+      Supported timing counters are zero when no time has been recorded.
+    - Changes between observations with the same **stats_reset**.
+  related:
+    - io.background_writer
+    - wal.checkpoints
+columns:
+  - name: process_type
+    description: >-
+      Process type, as named in `pg_stat_io`. Before PostgreSQL 16, processes other than the checkpointer and
+      background writer are combined as `backends`.
+  - name: written_size
+    description: Human-readable size of shared buffers written by the process type.
+  - name: written_bytes
+    description: >-
+      Bytes of shared buffers written by the process type. Backend write volume is approximate before PostgreSQL 16.
+  - name: write_percent
+    description: Percentage of all shared-buffer writes made by the process type. Zero when no writes are recorded.
+  - name: ring_buffer_written_size
+    description: >-
+      Human-readable size of writes during vacuum and bulk operations using buffer rings. NULL before
+      PostgreSQL 16 and for process types that do not use ring buffers.
+  - name: ring_buffer_written_bytes
+    description: Bytes written during vacuum and bulk operations using buffer rings.
+  - name: fsyncs
+    description: >-
+      Times the process type synchronized files itself. NULL where not recorded, including for the checkpointer and
+      background writer before PostgreSQL 16.
+  - name: write_time
+    description: >-
+      Total time spent writing relation buffers. NULL before PostgreSQL 16 or for process types that do not support
+      writes.
+  - name: write_time_ms
+    description: Total write time in milliseconds.
+  - name: fsync_time
+    description: >-
+      Total time spent synchronizing relation files. NULL before PostgreSQL 16 or for process types that do not support
+      fsyncs.
+  - name: fsync_time_ms
+    description: Total synchronization time in milliseconds.
+  - name: stats_reset
+    description: When the statistics were last reset. NULL if no reset timestamp is recorded.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      WITH writes AS (
+          SELECT 'checkpointer' AS process_type
+               , buffers_checkpoint AS buffers
+               , NULL::bigint AS fsyncs
+               , stats_reset
+            FROM pg_catalog.pg_stat_bgwriter
+           UNION ALL
+          SELECT 'background writer' AS process_type
+               , buffers_clean AS buffers
+               , NULL::bigint AS fsyncs
+               , stats_reset
+            FROM pg_catalog.pg_stat_bgwriter
+           UNION ALL
+          -- Includes pages added to extend relations, which pg_stat_io counts separately from PostgreSQL 16.
+          SELECT 'backends' AS process_type
+               , buffers_backend AS buffers
+               , buffers_backend_fsync AS fsyncs
+               , stats_reset
+            FROM pg_catalog.pg_stat_bgwriter
+           WHERE buffers_backend > 0
+              OR buffers_backend_fsync > 0
+      )
+      SELECT process_type
+           , pg_catalog.pg_size_pretty(buffers * pg_catalog.current_setting('block_size')::bigint) AS written_size
+           , buffers * pg_catalog.current_setting('block_size')::bigint AS written_bytes
+           , COALESCE(
+                 pg_catalog.round(
+                     100.0 * buffers / NULLIF(pg_catalog.sum(buffers) OVER (), 0), 2
+                 )
+               , 0
+             ) AS write_percent
+           , NULL::text AS ring_buffer_written_size
+           , NULL::bigint AS ring_buffer_written_bytes
+           , fsyncs
+           , NULL::interval AS write_time
+           , NULL::double precision AS write_time_ms
+           , NULL::interval AS fsync_time
+           , NULL::double precision AS fsync_time_ms
+           , stats_reset
+        FROM writes
+       ORDER BY written_bytes DESC
+              , process_type;
+  - requires:
+      postgresql: "16"
+    statement: |
+      WITH writes AS (
+          SELECT backend_type AS process_type
+               , pg_catalog.sum(writes * op_bytes)::bigint AS written_bytes
+               , (
+                      pg_catalog.sum(writes * op_bytes) FILTER (WHERE context IN ('bulkread', 'bulkwrite', 'vacuum'))
+                 )::bigint AS ring_buffer_written_bytes
+               , pg_catalog.sum(fsyncs)::bigint AS fsyncs
+               , pg_catalog.sum(write_time) AS write_time_ms
+               , pg_catalog.sum(fsync_time) AS fsync_time_ms
+               , pg_catalog.max(stats_reset) AS stats_reset
+            FROM pg_catalog.pg_stat_io
+           -- Temporary relations use local buffers, not shared buffers.
+           WHERE object = 'relation'
+           GROUP BY backend_type
+          HAVING pg_catalog.sum(writes) > 0
+              OR pg_catalog.sum(fsyncs) > 0
+              OR backend_type IN ('checkpointer', 'background writer')
+      )
+      SELECT process_type
+           , pg_catalog.pg_size_pretty(written_bytes) AS written_size
+           , written_bytes
+           , COALESCE(
+                 pg_catalog.round(100.0 * written_bytes / NULLIF(pg_catalog.sum(written_bytes) OVER (), 0), 2), 0
+             ) AS write_percent
+           , pg_catalog.pg_size_pretty(ring_buffer_written_bytes) AS ring_buffer_written_size
+           , ring_buffer_written_bytes
+           , fsyncs
+           , write_time_ms * interval '1 millisecond' AS write_time
+           , write_time_ms
+           , fsync_time_ms * interval '1 millisecond' AS fsync_time
+           , fsync_time_ms
+           , stats_reset
+        FROM writes
+       ORDER BY written_bytes DESC
+              , process_type;
+  - requires:
+      postgresql: "18"
+    statement: |
+      WITH writes AS (
+          SELECT backend_type AS process_type
+               , pg_catalog.sum(write_bytes)::bigint AS written_bytes
+               , (
+                      pg_catalog.sum(write_bytes) FILTER (WHERE context IN ('bulkread', 'bulkwrite', 'vacuum'))
+                 )::bigint AS ring_buffer_written_bytes
+               , pg_catalog.sum(fsyncs)::bigint AS fsyncs
+               , pg_catalog.sum(write_time) AS write_time_ms
+               , pg_catalog.sum(fsync_time) AS fsync_time_ms
+               , pg_catalog.max(stats_reset) AS stats_reset
+            FROM pg_catalog.pg_stat_io
+           -- Temporary relations use local buffers, not shared buffers.
+           WHERE object = 'relation'
+           GROUP BY backend_type
+          HAVING pg_catalog.sum(writes) > 0
+              OR pg_catalog.sum(fsyncs) > 0
+              OR backend_type IN ('checkpointer', 'background writer')
+      )
+      SELECT process_type
+           , pg_catalog.pg_size_pretty(written_bytes) AS written_size
+           , written_bytes
+           , COALESCE(
+                 pg_catalog.round(100.0 * written_bytes / NULLIF(pg_catalog.sum(written_bytes) OVER (), 0), 2), 0
+             ) AS write_percent
+           , pg_catalog.pg_size_pretty(ring_buffer_written_bytes) AS ring_buffer_written_size
+           , ring_buffer_written_bytes
+           , fsyncs
+           , write_time_ms * interval '1 millisecond' AS write_time
+           , write_time_ms
+           , fsync_time_ms * interval '1 millisecond' AS fsync_time
+           , fsync_time_ms
+           , stats_reset
+        FROM writes
+       ORDER BY written_bytes DESC
+              , process_type;

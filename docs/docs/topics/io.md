@@ -8,7 +8,8 @@ must be read from the filesystem, where they may still be cached by the operatin
 Use [`io.database_cache_hit_ratio`](../checks/io/database_cache_hit_ratio.md) to identify databases generating substantial block reads, then
 [`io.table_cache_hit_ratio`](../checks/io/table_cache_hit_ratio.md) and [`io.index_cache_hit_ratio`](../checks/io/index_cache_hit_ratio.md) to find the tables and indexes contributing to those reads.
 Use [`io.cached_relations`](../checks/io/cached_relations.md) to see which relations occupy shared buffers.
-Use [`io.background_writer`](../checks/io/background_writer.md) to investigate background writes and buffer allocation.
+Use [`io.background_writer`](../checks/io/background_writer.md) to investigate background writes and buffer allocation, and [`io.buffer_writes`](../checks/io/buffer_writes.md) to
+see which processes write shared buffers to disk.
 
 ## Key concepts
 
@@ -22,6 +23,7 @@ Use [`io.background_writer`](../checks/io/background_writer.md) to investigate b
 | Check | What it does |
 | --- | --- |
 | [`io.background_writer`](../checks/io/background_writer.md) | Shows cumulative shared-buffer allocation and background writer activity. |
+| [`io.buffer_writes`](../checks/io/buffer_writes.md) | Shows shared-buffer writes by process type and each type's share of total shared-buffer writes. |
 | [`io.cached_relations`](../checks/io/cached_relations.md) | Shows which application relations in the connected database occupy the most shared buffers. |
 | [`io.database_cache_hit_ratio`](../checks/io/database_cache_hit_ratio.md) | Shows shared-buffer cache hits, block reads, and temporary writes for each database. |
 | [`io.index_cache_hit_ratio`](../checks/io/index_cache_hit_ratio.md) | Shows block reads and cache hit percentages for user indexes. |

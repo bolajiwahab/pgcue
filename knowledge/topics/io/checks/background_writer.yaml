@@ -11,6 +11,7 @@ guidance:
     - Frequent increases in **write_limit_events** indicate that the background writer reaches `bgwriter_lru_maxpages`.
     - Use wal.checkpoints to investigate checkpoint write activity alongside background writes.
   related:
+    - io.buffer_writes
     - wal.checkpoints
     - io.database_cache_hit_ratio
     - io.cached_relations

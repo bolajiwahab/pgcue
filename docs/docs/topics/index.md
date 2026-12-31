@@ -8,7 +8,7 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | --- | --- |
 | [Database activity](activity.md) | Connections, sessions, transactions, and backend activities. |
 | [Indexes and scans](indexes.md) | Index validity, duplication, usage, foreign key coverage, and table scan activity. |
-| [I/O and caching](io.md) | PostgreSQL shared-buffer contents, cache hit ratios, and block reads. |
+| [I/O and caching](io.md) | PostgreSQL shared-buffer contents, cache hit ratios, block reads, and buffer writes. |
 | [Locks and concurrency](locks.md) | Blocking sessions, lock wait times, and queues. |
 | [Privileges](privileges.md) | Role memberships and access privileges. |
 | [Replication](replication.md) | Replication slots, standby replay, and logical replication publications and subscriptions. |
@@ -16,4 +16,4 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | [Planner statistics](statistics.md) | Planner statistics freshness and autoanalyze thresholds. |
 | [Storage](storage.md) | Cluster, tablespace, database, table, index, WAL, server log, and temporary file sizes. |
 | [Vacuum and freezing](vacuum.md) | Transaction ID and multixact ID age, freezing, autovacuum thresholds, and what holds vacuum back. |
-| [WAL](wal.md) | Write-ahead log generation, archiving, and checkpoints. |
+| [WAL](wal.md) | Write-ahead log generation, I/O, archiving, and checkpoints. |

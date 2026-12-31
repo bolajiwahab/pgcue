@@ -1,6 +1,6 @@
 ---
 name: I/O and caching
-description: PostgreSQL shared-buffer contents, cache hit ratios, and block reads.
+description: PostgreSQL shared-buffer contents, cache hit ratios, block reads, and buffer writes.
 overview: |-
   PostgreSQL keeps recently accessed data pages in its shared buffers. Pages that are not found there
   must be read from the filesystem, where they may still be cached by the operating system.
@@ -8,7 +8,8 @@ overview: |-
   Use io.database_cache_hit_ratio to identify databases generating substantial block reads, then
   io.table_cache_hit_ratio and io.index_cache_hit_ratio to find the tables and indexes contributing to those reads.
   Use io.cached_relations to see which relations occupy shared buffers.
-  Use io.background_writer to investigate background writes and buffer allocation.
+  Use io.background_writer to investigate background writes and buffer allocation, and io.buffer_writes to
+  see which processes write shared buffers to disk.
 key_concepts:
   - A shared-buffer cache miss may be served by the operating system's filesystem cache.
   - A low hit percentage on a rarely accessed table may have little impact on performance.

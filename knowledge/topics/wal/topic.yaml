@@ -1,6 +1,6 @@
 ---
 name: WAL
-description: Write-ahead log generation, archiving, and checkpoints.
+description: Write-ahead log generation, I/O, archiving, and checkpoints.
 overview: |-
   PostgreSQL writes change records to the write-ahead log before modified data
   pages are persisted. WAL supports durability, crash recovery, backups, and
@@ -8,7 +8,8 @@ overview: |-
   consumers cannot advance. Use replication.slots when a replication slot is
   keeping WAL.
 
-  Use wal.checkpoints to investigate frequent checkpoints and periods of write pressure.
+  Use wal.statistics to inspect WAL generation and I/O activity, and wal.checkpoints to investigate frequent
+  checkpoints and periods of write pressure.
 key_concepts:
   - WAL generation and WAL retention are different questions.
   - Archive failures and replication slots can prevent old WAL from being recycled.
