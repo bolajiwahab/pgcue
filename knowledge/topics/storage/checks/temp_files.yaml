@@ -85,8 +85,9 @@ sql:
            , pg_catalog.pg_size_pretty(f.temp_bytes) AS temp_size
            , f.temp_bytes
            , a.pid IS NULL AS possibly_orphaned
-           , CASE WHEN a.pid IS NOT NULL
-               THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
+           , CASE WHEN a.application_name = ''
+               THEN 'NOT_SET'
+               ELSE a.application_name
              END AS application_name
            , a.usename AS user_name
            , a.client_addr AS client_address

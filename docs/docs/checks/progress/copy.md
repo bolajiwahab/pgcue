@@ -31,7 +31,7 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | PostgreSQL backend process ID. |
-| `application_name` | Client-supplied application name. NOT_SET when unspecified. |
+| `application_name` | Client-supplied application name. NOT_SET when empty. |
 | `user_name` | Connected PostgreSQL role. |
 | `client_address` | Client IP address. NULL for Unix socket connections or processes without a client. |
 | `schema_name` | Schema containing the table. NULL when copying from a query. |

@@ -47,9 +47,7 @@ columns:
       waiting on more than one root is counted under each of them, so totals can overlap between
       rows and releasing the first row may not free everything it lists.
   - name: blocked_applications
-    description: >-
-      Distinct application names among the stuck sessions. Fewer entries than blocked_sessions
-      means one caller has several calls stuck.
+    description: Distinct application names among the stuck sessions.
   - name: blocked_pids
     description: Process IDs of the stuck sessions counted by blocked_sessions.
   - name: lock_targets
@@ -171,10 +169,16 @@ sql:
                , pg_catalog.array_agg(m.pid ORDER BY m.pid) AS blocked_pids
                , COALESCE(
                      pg_catalog.array_agg(
-                         DISTINCT COALESCE(NULLIF(w.application_name, ''), 'NOT_SET')
-                         ORDER BY COALESCE(NULLIF(w.application_name, ''), 'NOT_SET')
+                         DISTINCT CASE WHEN w.application_name = ''
+                                    THEN 'NOT_SET'
+                                    ELSE w.application_name
+                                  END
+                         ORDER BY CASE WHEN w.application_name = ''
+                                    THEN 'NOT_SET'
+                                    ELSE w.application_name
+                                  END
                      )
-                     FILTER (WHERE w.pid IS NOT NULL)
+                     FILTER (WHERE w.application_name IS NOT NULL)
                    , ARRAY[]::text[]) AS blocked_applications
             FROM root_members AS m
             LEFT JOIN pg_catalog.pg_stat_activity AS w
@@ -199,8 +203,9 @@ sql:
            , pg_catalog.statement_timestamp() - COALESCE(r.xact_start, x.prepared) AS transaction_age
            , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - COALESCE(r.xact_start, x.prepared))) * 1000)::bigint AS transaction_age_ms
            , COALESCE(r.datname, x.database) AS database_name
-           , CASE WHEN r.pid IS NOT NULL
-               THEN COALESCE(NULLIF(r.application_name, ''), 'NOT_SET')
+           , CASE WHEN r.application_name = ''
+               THEN 'NOT_SET'
+               ELSE r.application_name
              END AS application_name
            , COALESCE(r.usename, x.owner) AS user_name
            , r.client_addr AS client_address

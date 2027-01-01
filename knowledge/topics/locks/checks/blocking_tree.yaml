@@ -221,8 +221,9 @@ sql:
                THEN x.database
                ELSE a.datname
              END AS database_name
-           , CASE WHEN a.pid IS NOT NULL
-               THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
+           , CASE WHEN a.application_name = ''
+               THEN 'NOT_SET'
+               ELSE a.application_name
              END AS application_name
            , CASE WHEN t.pid = 0
                THEN x.owner

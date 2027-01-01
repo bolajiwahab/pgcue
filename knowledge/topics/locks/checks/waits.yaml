@@ -92,7 +92,10 @@ sql:
                    THEN GREATEST(pg_catalog.statement_timestamp() - l.waitstart, interval '0')
                  END AS wait_duration
                , a.datname AS database_name
-               , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+               , CASE WHEN a.application_name = ''
+                   THEN 'NOT_SET'
+                   ELSE a.application_name
+                 END AS application_name
                , a.usename AS user_name
                , a.client_addr AS client_address
                , a.query

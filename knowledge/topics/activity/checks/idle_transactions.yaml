@@ -49,7 +49,10 @@ sql:
     statement: |
       SELECT pid
            , datname AS database_name
-           , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
+           , CASE WHEN application_name = ''
+               THEN 'NOT_SET'
+               ELSE application_name
+             END AS application_name
            , usename AS user_name
            , client_addr AS client_address
            , state_change AS idle_since

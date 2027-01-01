@@ -31,7 +31,7 @@ Current state at execution time.
 | Column | Meaning |
 | --- | --- |
 | `pid` | Process ID of the WAL sender streaming the backup. |
-| `application_name` | Client-supplied application name. NOT_SET when unspecified. |
+| `application_name` | Client-supplied application name. NOT_SET when empty. |
 | `user_name` | Connected PostgreSQL role. |
 | `client_address` | Client IP address. NULL for Unix socket connections or processes without a client. |
 | `phase` | Current base backup phase. |

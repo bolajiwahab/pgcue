@@ -36,7 +36,7 @@ Current state at execution time.
 | `root_prepared_gid` | Identifier of the prepared transaction at the head of the chain, when applicable. |
 | `cycle_pids` | Sessions anywhere in this chain that are waiting on each other, including the root when it is one of them. NULL when no session in the chain is in a circular wait. Where two circular waits share a session the list covers both, so releasing one of these sessions does not always free the others. |
 | `blocked_sessions` | Number of sessions stuck behind this one, counting the whole chain beneath it. A session waiting on more than one root is counted under each of them, so totals can overlap between rows and releasing the first row may not free everything it lists. |
-| `blocked_applications` | Distinct application names among the stuck sessions. Fewer entries than blocked_sessions means one caller has several calls stuck. |
+| `blocked_applications` | Distinct application names among the stuck sessions. |
 | `blocked_pids` | Process IDs of the stuck sessions counted by blocked_sessions. |
 | `lock_targets` | Tables and indexes the stuck sessions are waiting on, resolved only in the connected database. Empty when every wait is on something other than a relation. |
 | `state` | Current state of the session, or "prepared transaction" when the blocker is a prepared transaction rather than a live session. |

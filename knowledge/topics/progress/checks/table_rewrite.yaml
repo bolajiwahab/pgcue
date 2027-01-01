@@ -20,7 +20,7 @@ columns:
   - name: pid
     description: PostgreSQL backend process ID.
   - name: application_name
-    description: Client-supplied application name. NOT_SET when unspecified.
+    description: Client-supplied application name. NOT_SET when empty.
   - name: user_name
     description: Connected PostgreSQL role.
   - name: client_address
@@ -73,7 +73,10 @@ sql:
       postgresql: "14"
     statement: |
       SELECT p.pid
-           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , CASE WHEN a.application_name = ''
+               THEN 'NOT_SET'
+               ELSE a.application_name
+             END AS application_name
            , a.usename AS user_name
            , a.client_addr AS client_address
            , n.nspname AS schema_name
@@ -123,7 +126,10 @@ sql:
       postgresql: "19"
     statement: |
       SELECT p.pid
-           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , CASE WHEN a.application_name = ''
+               THEN 'NOT_SET'
+               ELSE a.application_name
+             END AS application_name
            , a.usename AS user_name
            , a.client_addr AS client_address
            , n.nspname AS schema_name
