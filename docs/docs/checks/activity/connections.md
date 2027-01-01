@@ -30,7 +30,7 @@ Current state at execution time.
 
 | Column | Meaning |
 | --- | --- |
-| `application_name` | Client-supplied application name. |
+| `application_name` | Client-supplied application name. NOT_SET when empty. |
 | `user_name` | Connected PostgreSQL role. |
 | `connections` | Number of client connections in the group. |
 | `active` | Number of active client sessions in the group. |

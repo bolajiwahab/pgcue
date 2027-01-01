@@ -17,7 +17,7 @@ guidance:
     - activity.long_transactions
 columns:
   - name: application_name
-    description: Client-supplied application name.
+    description: Client-supplied application name. NOT_SET when empty.
   - name: user_name
     description: Connected PostgreSQL role.
   - name: connections
@@ -39,7 +39,7 @@ sql:
   - requires:
       postgresql: "14"
     statement: |
-      SELECT application_name
+      SELECT CASE WHEN application_name = '' THEN 'NOT_SET' ELSE application_name END AS application_name
            , usename AS user_name
            , pg_catalog.count(*) AS connections
            , pg_catalog.count(*) FILTER (WHERE state = 'active') AS active

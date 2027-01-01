@@ -1,0 +1,256 @@
+---
+name: Vacuum progress
+description: Shows the phase and progress of running vacuum operations in the connected database.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - A manual vacuum or autovacuum is taking a long time.
+    - You want to see whether vacuum is scanning, cleaning indexes, or waiting.
+  inspect:
+    - The phase, heap scan percentage, and wait events.
+    - A large number of index vacuum cycles or dead item storage repeatedly approaching capacity.
+    - >-
+      Aggressive vacuums scan pages that are not marked all-frozen. A vacuum in failsafe mode prioritizes preventing
+      transaction ID or multixact ID wraparound.
+  related:
+    - vacuum.table_xid_age
+    - vacuum.horizon_holders
+    - vacuum.autovacuum_thresholds
+    - locks.waits
+columns:
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: application_name
+    description: Client-supplied application name. NOT_SET when unspecified.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address. NULL for Unix socket connections or processes without a client.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table being vacuumed.
+  - name: toast
+    description: Whether the vacuum is processing the table's TOAST storage.
+  - name: started_by
+    description: >-
+      Whether the vacuum was started manually, by autovacuum, or by autovacuum for wraparound prevention.
+      Inferred from session activity before PostgreSQL 19.
+  - name: mode
+    description: Vacuum mode, such as normal, aggressive, or failsafe. NULL before PostgreSQL 19.
+  - name: phase
+    description: Current vacuum phase.
+  - name: phase_progress
+    description: Current phase position among the seven vacuum phases. Phases can repeat or be skipped.
+  - name: heap_blocks_total
+    description: Heap blocks present when the scan began.
+  - name: heap_blocks_scanned
+    description: Heap blocks scanned or skipped using the visibility map.
+  - name: heap_scan_percent
+    description: Percentage of heap blocks scanned or skipped. NULL when the total is zero.
+  - name: heap_blocks_vacuumed
+    description: Heap blocks reached during the heap vacuum phase, including skipped blocks.
+  - name: heap_vacuum_percent
+    description: Percentage of heap blocks reached during the heap vacuum phase. NULL when the total is zero.
+  - name: index_vacuum_count
+    description: Number of completed index vacuum cycles.
+  - name: indexes_total
+    description: Number of indexes to process in the current index vacuum or cleanup phase. NULL before PostgreSQL 17.
+  - name: indexes_processed
+    description: Number of indexes processed in the current index vacuum or cleanup phase. NULL before PostgreSQL 17.
+  - name: index_progress_percent
+    description: >-
+      Percentage of indexes processed in the current index phase. NULL before PostgreSQL 17 or when the total is zero.
+  - name: dead_items
+    description: Dead item identifiers collected since the last index vacuum cycle.
+  - name: dead_item_storage_percent
+    description: >-
+      Percentage of vacuum's capacity for collecting dead item identifiers used in the current cycle.
+      NULL when the capacity is zero.
+  - name: duration
+    description: Time elapsed since the vacuum command started.
+  - name: duration_ms
+    description: Time elapsed since the vacuum command started in milliseconds.
+  - name: wait_event_type
+    description: Type of wait currently experienced, if any.
+  - name: wait_event
+    description: Event the vacuum is waiting for, if any.
+  - name: query
+    description: Statement responsible for the vacuum.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT p.pid
+           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , a.usename AS user_name
+           , a.client_addr AS client_address
+           , COALESCE(pn.nspname, n.nspname) AS schema_name
+           , COALESCE(t.relname, c.relname) AS table_name
+           , c.relkind = 't' AS toast
+           , CASE
+               WHEN a.backend_type = 'autovacuum worker' AND a.query LIKE '%(to prevent wraparound)'
+                 THEN 'autovacuum_wraparound'
+               WHEN a.backend_type = 'autovacuum worker' THEN 'autovacuum'
+               WHEN a.backend_type IS NOT NULL THEN 'manual'
+             END AS started_by
+           , NULL::text AS mode
+           , p.phase
+           , CASE p.phase
+               WHEN 'initializing' THEN '1/7'
+               WHEN 'scanning heap' THEN '2/7'
+               WHEN 'vacuuming indexes' THEN '3/7'
+               WHEN 'vacuuming heap' THEN '4/7'
+               WHEN 'cleaning up indexes' THEN '5/7'
+               WHEN 'truncating heap' THEN '6/7'
+               WHEN 'performing final cleanup' THEN '7/7'
+             END AS phase_progress
+           , p.heap_blks_total AS heap_blocks_total
+           , p.heap_blks_scanned AS heap_blocks_scanned
+           , pg_catalog.round(100.0 * p.heap_blks_scanned / NULLIF(p.heap_blks_total, 0), 2) AS heap_scan_percent
+           , p.heap_blks_vacuumed AS heap_blocks_vacuumed
+           , pg_catalog.round(100.0 * p.heap_blks_vacuumed / NULLIF(p.heap_blks_total, 0), 2) AS heap_vacuum_percent
+           , p.index_vacuum_count
+           , NULL::bigint AS indexes_total
+           , NULL::bigint AS indexes_processed
+           , NULL::numeric AS index_progress_percent
+           , p.num_dead_tuples AS dead_items
+           , pg_catalog.round(
+                 100.0 * p.num_dead_tuples / NULLIF(p.max_dead_tuples, 0), 2
+             ) AS dead_item_storage_percent
+           , pg_catalog.statement_timestamp() - a.query_start AS duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.query_start)) * 1000)::bigint AS duration_ms
+           , a.wait_event_type
+           , a.wait_event
+           , a.query
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+        JOIN pg_catalog.pg_stat_progress_vacuum AS p
+          ON p.relid = c.oid
+        LEFT JOIN pg_catalog.pg_class AS t
+          ON c.relkind = 't'
+         AND t.reltoastrelid = c.oid
+        LEFT JOIN pg_catalog.pg_namespace AS pn
+          ON pn.oid = t.relnamespace
+        LEFT JOIN pg_catalog.pg_stat_activity AS a
+          ON a.pid = p.pid
+       WHERE p.datname = pg_catalog.current_database()
+       ORDER BY duration_ms DESC NULLS LAST
+              , p.pid;
+  - requires:
+      postgresql: "17"
+    statement: |
+      SELECT p.pid
+           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , a.usename AS user_name
+           , a.client_addr AS client_address
+           , COALESCE(pn.nspname, n.nspname) AS schema_name
+           , COALESCE(t.relname, c.relname) AS table_name
+           , c.relkind = 't' AS toast
+           , CASE
+               WHEN a.backend_type = 'autovacuum worker' AND a.query LIKE '%(to prevent wraparound)'
+                 THEN 'autovacuum_wraparound'
+               WHEN a.backend_type = 'autovacuum worker' THEN 'autovacuum'
+               WHEN a.backend_type IS NOT NULL THEN 'manual'
+             END AS started_by
+           , NULL::text AS mode
+           , p.phase
+           , CASE p.phase
+               WHEN 'initializing' THEN '1/7'
+               WHEN 'scanning heap' THEN '2/7'
+               WHEN 'vacuuming indexes' THEN '3/7'
+               WHEN 'vacuuming heap' THEN '4/7'
+               WHEN 'cleaning up indexes' THEN '5/7'
+               WHEN 'truncating heap' THEN '6/7'
+               WHEN 'performing final cleanup' THEN '7/7'
+             END AS phase_progress
+           , p.heap_blks_total AS heap_blocks_total
+           , p.heap_blks_scanned AS heap_blocks_scanned
+           , pg_catalog.round(100.0 * p.heap_blks_scanned / NULLIF(p.heap_blks_total, 0), 2) AS heap_scan_percent
+           , p.heap_blks_vacuumed AS heap_blocks_vacuumed
+           , pg_catalog.round(100.0 * p.heap_blks_vacuumed / NULLIF(p.heap_blks_total, 0), 2) AS heap_vacuum_percent
+           , p.index_vacuum_count
+           , p.indexes_total AS indexes_total
+           , p.indexes_processed AS indexes_processed
+           , pg_catalog.round(100.0 * p.indexes_processed / NULLIF(p.indexes_total, 0), 2) AS index_progress_percent
+           , p.num_dead_item_ids AS dead_items
+           , pg_catalog.round(
+                 100.0 * p.dead_tuple_bytes / NULLIF(p.max_dead_tuple_bytes, 0), 2
+             ) AS dead_item_storage_percent
+           , pg_catalog.statement_timestamp() - a.query_start AS duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.query_start)) * 1000)::bigint AS duration_ms
+           , a.wait_event_type
+           , a.wait_event
+           , a.query
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+        JOIN pg_catalog.pg_stat_progress_vacuum AS p
+          ON p.relid = c.oid
+        LEFT JOIN pg_catalog.pg_class AS t
+          ON c.relkind = 't'
+         AND t.reltoastrelid = c.oid
+        LEFT JOIN pg_catalog.pg_namespace AS pn
+          ON pn.oid = t.relnamespace
+        LEFT JOIN pg_catalog.pg_stat_activity AS a
+          ON a.pid = p.pid
+       WHERE p.datname = pg_catalog.current_database()
+       ORDER BY duration_ms DESC NULLS LAST
+              , p.pid;
+  - requires:
+      postgresql: "19"
+    statement: |
+      SELECT p.pid
+           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , a.usename AS user_name
+           , a.client_addr AS client_address
+           , COALESCE(pn.nspname, n.nspname) AS schema_name
+           , COALESCE(t.relname, c.relname) AS table_name
+           , c.relkind = 't' AS toast
+           , p.started_by
+           , p.mode AS mode
+           , p.phase
+           , CASE p.phase
+               WHEN 'initializing' THEN '1/7'
+               WHEN 'scanning heap' THEN '2/7'
+               WHEN 'vacuuming indexes' THEN '3/7'
+               WHEN 'vacuuming heap' THEN '4/7'
+               WHEN 'cleaning up indexes' THEN '5/7'
+               WHEN 'truncating heap' THEN '6/7'
+               WHEN 'performing final cleanup' THEN '7/7'
+             END AS phase_progress
+           , p.heap_blks_total AS heap_blocks_total
+           , p.heap_blks_scanned AS heap_blocks_scanned
+           , pg_catalog.round(100.0 * p.heap_blks_scanned / NULLIF(p.heap_blks_total, 0), 2) AS heap_scan_percent
+           , p.heap_blks_vacuumed AS heap_blocks_vacuumed
+           , pg_catalog.round(100.0 * p.heap_blks_vacuumed / NULLIF(p.heap_blks_total, 0), 2) AS heap_vacuum_percent
+           , p.index_vacuum_count
+           , p.indexes_total AS indexes_total
+           , p.indexes_processed AS indexes_processed
+           , pg_catalog.round(100.0 * p.indexes_processed / NULLIF(p.indexes_total, 0), 2) AS index_progress_percent
+           , p.num_dead_item_ids AS dead_items
+           , pg_catalog.round(
+                 100.0 * p.dead_tuple_bytes / NULLIF(p.max_dead_tuple_bytes, 0), 2
+             ) AS dead_item_storage_percent
+           , pg_catalog.statement_timestamp() - a.query_start AS duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.query_start)) * 1000)::bigint AS duration_ms
+           , a.wait_event_type
+           , a.wait_event
+           , a.query
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+        JOIN pg_catalog.pg_stat_progress_vacuum AS p
+          ON p.relid = c.oid
+        LEFT JOIN pg_catalog.pg_class AS t
+          ON c.relkind = 't'
+         AND t.reltoastrelid = c.oid
+        LEFT JOIN pg_catalog.pg_namespace AS pn
+          ON pn.oid = t.relnamespace
+        LEFT JOIN pg_catalog.pg_stat_activity AS a
+          ON a.pid = p.pid
+       WHERE p.datname = pg_catalog.current_database()
+       ORDER BY duration_ms DESC NULLS LAST
+              , p.pid;

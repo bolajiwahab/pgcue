@@ -90,6 +90,8 @@ columns:
       Client-supplied application name. NULL for a prepared transaction, which has no session.
   - name: user_name
     description: PostgreSQL role of the session or prepared transaction owner.
+  - name: client_address
+    description: Client IP address of the session. NULL for local socket connections or prepared transactions.
   - name: query
     description: Most recently observed statement in the session. NULL for a prepared transaction.
 parameters:
@@ -226,6 +228,7 @@ sql:
                THEN x.owner
                ELSE a.usename
              END AS user_name
+           , a.client_addr AS client_address
            , a.query
         FROM chain AS t
         LEFT JOIN displayed_blockers AS e

@@ -12,6 +12,7 @@ guidance:
       autovacuum worker.
     - Whether autoanalyze is enabled and when the table was last analyzed.
   related:
+    - progress.analyze
     - vacuum.autovacuum_thresholds
     - statements.top
 columns:

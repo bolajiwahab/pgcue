@@ -1,0 +1,144 @@
+---
+name: Index build progress
+description: Shows the phase and progress of CREATE INDEX and REINDEX operations in the connected database.
+requires_monitor: true
+result: current
+guidance:
+  use_when:
+    - An index creation or rebuild is taking a long time.
+    - A concurrent index build is waiting for other sessions.
+  inspect:
+    - The phase and its reported block or tuple progress.
+    - >-
+      During phases that wait for transactions or snapshots, inspect **current_locker_pid** and use locks.blocking_tree
+      and activity.long_transactions to investigate the sessions involved.
+    - Use storage.temp_files to check for temporary files associated with the index build.
+  related:
+    - indexes.invalid_indexes
+    - activity.long_transactions
+    - locks.blocking_tree
+    - storage.temp_files
+columns:
+  - name: pid
+    description: PostgreSQL backend process ID.
+  - name: application_name
+    description: Client-supplied application name. NOT_SET when unspecified.
+  - name: user_name
+    description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address. NULL for Unix socket connections or processes without a client.
+  - name: schema_name
+    description: Schema containing the table.
+  - name: table_name
+    description: Table whose index is being built.
+  - name: index_name
+    description: Index being created or rebuilt. NULL during non-concurrent index creation.
+  - name: command
+    description: Index creation or rebuild command, including whether it runs concurrently.
+  - name: phase
+    description: Current index build phase.
+  - name: phase_progress
+    description: Current phase position for the command. Access method-specific build subphases share one position.
+  - name: blocks_total
+    description: Blocks to process in the current phase.
+  - name: blocks_done
+    description: Blocks processed in the current phase.
+  - name: block_progress_percent
+    description: Percentage of blocks processed in the current phase. NULL when the total is zero.
+  - name: tuples_total
+    description: Tuples to process in the current phase.
+  - name: tuples_done
+    description: Tuples processed in the current phase.
+  - name: tuple_progress_percent
+    description: Percentage of tuples processed in the current phase. NULL when the total is zero.
+  - name: lockers_total
+    description: Number of sessions to wait for in the current phase.
+  - name: lockers_done
+    description: Number of sessions already waited for.
+  - name: lockers_progress_percent
+    description: Percentage of sessions already waited for. NULL when the total is zero.
+  - name: current_locker_pid
+    description: Process ID of the session currently being waited for. NULL when there is none.
+  - name: current_locker_query
+    description: Current or most recent statement of the session being waited for.
+  - name: partitions_total
+    description: Total number of partitions involved in creating a partitioned index.
+  - name: partitions_done
+    description: Number of partitions whose indexes have been created or attached.
+  - name: partitions_progress_percent
+    description: Percentage of partitions whose indexes have been created or attached. NULL when the total is zero.
+  - name: duration
+    description: Time elapsed since the index build command started.
+  - name: duration_ms
+    description: Time elapsed since the index build command started in milliseconds.
+  - name: wait_event_type
+    description: Type of wait currently experienced, if any.
+  - name: wait_event
+    description: Event the index build is waiting for, if any.
+  - name: query
+    description: Statement responsible for the index build.
+sql:
+  - requires:
+      postgresql: "14"
+    statement: |
+      SELECT p.pid
+           , COALESCE(NULLIF(a.application_name, ''), 'NOT_SET') AS application_name
+           , a.usename AS user_name
+           , a.client_addr AS client_address
+           , n.nspname AS schema_name
+           , c.relname AS table_name
+           , i.relname AS index_name
+           , p.command
+           , p.phase
+           , CASE
+               WHEN p.phase = 'initializing' THEN 1
+               WHEN p.phase = 'waiting for writers before build' THEN 2
+               WHEN p.phase LIKE 'building index%' THEN
+                 CASE WHEN p.command IN ('CREATE INDEX', 'REINDEX') THEN 2 ELSE 3 END
+               WHEN p.phase = 'waiting for writers before validation' THEN 4
+               WHEN p.phase = 'index validation: scanning index' THEN 5
+               WHEN p.phase = 'index validation: sorting tuples' THEN 6
+               WHEN p.phase = 'index validation: scanning table' THEN 7
+               WHEN p.phase = 'waiting for old snapshots' THEN 8
+               WHEN p.phase = 'waiting for readers before marking dead' THEN 9
+               WHEN p.phase = 'waiting for readers before dropping' THEN 10
+             END::text || '/' ||
+             CASE p.command
+               WHEN 'CREATE INDEX CONCURRENTLY' THEN '8'
+               WHEN 'REINDEX CONCURRENTLY' THEN '10'
+               ELSE '2'
+             END AS phase_progress
+           , p.blocks_total
+           , p.blocks_done
+           , pg_catalog.round(100.0 * p.blocks_done / NULLIF(p.blocks_total, 0), 2) AS block_progress_percent
+           , p.tuples_total
+           , p.tuples_done
+           , pg_catalog.round(100.0 * p.tuples_done / NULLIF(p.tuples_total, 0), 2) AS tuple_progress_percent
+           , p.lockers_total
+           , p.lockers_done
+           , pg_catalog.round(100.0 * p.lockers_done / NULLIF(p.lockers_total, 0), 2) AS lockers_progress_percent
+           , NULLIF(p.current_locker_pid, 0) AS current_locker_pid
+           , l.query AS current_locker_query
+           , p.partitions_total
+           , p.partitions_done
+           , pg_catalog.round(100.0 * p.partitions_done / NULLIF(p.partitions_total, 0), 2)
+             AS partitions_progress_percent
+           , pg_catalog.statement_timestamp() - a.query_start AS duration
+           , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - a.query_start)) * 1000)::bigint AS duration_ms
+           , a.wait_event_type
+           , a.wait_event
+           , a.query
+        FROM pg_catalog.pg_namespace AS n
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+        JOIN pg_catalog.pg_stat_progress_create_index AS p
+          ON p.relid = c.oid
+        LEFT JOIN pg_catalog.pg_class AS i
+          ON i.oid = p.index_relid
+        LEFT JOIN pg_catalog.pg_stat_activity AS a
+          ON a.pid = p.pid
+        LEFT JOIN pg_catalog.pg_stat_activity AS l
+          ON l.pid = p.current_locker_pid
+       WHERE p.datname = pg_catalog.current_database()
+       ORDER BY duration_ms DESC NULLS LAST
+              , p.pid;

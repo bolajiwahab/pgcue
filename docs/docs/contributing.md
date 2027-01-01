@@ -49,6 +49,8 @@ columns:
     description: Client-supplied application name.
   - name: user_name
     description: Connected PostgreSQL role.
+  - name: client_address
+    description: Client IP address of the connection.
   - name: idle_since
     description: Time at which the session entered its current idle state.
   - name: idle_duration
@@ -76,8 +78,9 @@ sql:
     statement: |
       SELECT pid
            , datname AS database_name
-           , application_name
+           , COALESCE(NULLIF(application_name, ''), 'NOT_SET') AS application_name
            , usename AS user_name
+           , client_addr AS client_address
            , state_change AS idle_since
            , pg_catalog.statement_timestamp() - state_change AS idle_duration
            , (EXTRACT(EPOCH FROM (pg_catalog.statement_timestamp() - state_change)) * 1000)::bigint
@@ -87,7 +90,7 @@ sql:
         FROM pg_catalog.pg_stat_activity
        WHERE state IN ('idle in transaction', 'idle in transaction (aborted)')
          AND pg_catalog.statement_timestamp() - state_change >= @minimum_duration::interval
-       ORDER BY idle_since DESC
+       ORDER BY idle_duration_ms DESC
        LIMIT @limit;
 ```
 

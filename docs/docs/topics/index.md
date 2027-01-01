@@ -11,6 +11,7 @@ Learn what to look for in PostgreSQL and find the checks that can help.
 | [I/O and caching](io.md) | PostgreSQL shared-buffer contents, cache hit ratios, block reads, and buffer writes. |
 | [Locks and concurrency](locks.md) | Blocking sessions, lock wait times, and queues. |
 | [Privileges](privileges.md) | Role memberships and access privileges. |
+| [Progress reporting](progress.md) | Live progress of database maintenance, index builds, bulk copies, and base backups. |
 | [Replication](replication.md) | Replication slots, standby replay, and logical replication publications and subscriptions. |
 | [Statements](statements.md) | Statement workload and query performance. |
 | [Planner statistics](statistics.md) | Planner statistics freshness and autoanalyze thresholds. |

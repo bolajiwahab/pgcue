@@ -57,5 +57,6 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
+- [`progress.analyze`](../progress/analyze.md)
 - [`vacuum.autovacuum_thresholds`](../vacuum/autovacuum_thresholds.md)
 - [`statements.top`](../statements/top.md)

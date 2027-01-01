@@ -59,5 +59,6 @@ Without `pg_monitor`, some checks may return incomplete results or fail with a p
 
 ## Related checks
 
+- [`progress.index_build`](../progress/index_build.md)
 - [`indexes.unused_indexes`](../indexes/unused_indexes.md)
 - [`storage.index_size`](../storage/index_size.md)

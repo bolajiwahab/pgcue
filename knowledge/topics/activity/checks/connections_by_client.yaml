@@ -21,7 +21,9 @@ parameters:
   application_name:
     type: string
     default: null
-    description: Omit to show all applications. Use --application-name '' to show unnamed clients.
+    description: >-
+      Omit to show all applications. Use --application-name '' to show unnamed clients,
+      reported as NOT_SET by activity.connections.
   limit:
     type: integer
     minimum: 1

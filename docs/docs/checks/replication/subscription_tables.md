@@ -53,5 +53,6 @@ Current state at execution time.
 
 ## Related checks
 
+- [`progress.copy`](../progress/copy.md)
 - [`replication.subscriptions`](../replication/subscriptions.md)
 - [`replication.subscription_errors`](../replication/subscription_errors.md)

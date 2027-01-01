@@ -16,6 +16,7 @@ guidance:
       Rows where toast is true. They describe the table's TOAST storage, where large values are kept,
       which autovacuum checks separately from the table.
   related:
+    - progress.vacuum
     - vacuum.horizon_holders
     - vacuum.table_xid_age
     - activity.long_transactions

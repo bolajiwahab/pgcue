@@ -37,7 +37,7 @@ Current state at execution time.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--application-name` | string | `null` | Omit to show all applications. Use --application-name '' to show unnamed clients. |
+| `--application-name` | string | `null` | Omit to show all applications. Use --application-name '' to show unnamed clients, reported as NOT_SET by [`activity.connections`](../activity/connections.md). |
 | `--limit` | integer, minimum 1, accepts NULL | `20` | Maximum number of rows to show. Use NULL for no limit. |
 
 

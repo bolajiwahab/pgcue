@@ -63,6 +63,7 @@ Point-in-time measurement at execution time.
 
 ## Related checks
 
+- [`progress.vacuum`](../progress/vacuum.md)
 - [`vacuum.horizon_holders`](../vacuum/horizon_holders.md)
 - [`vacuum.table_xid_age`](../vacuum/table_xid_age.md)
 - [`activity.long_transactions`](../activity/long_transactions.md)
