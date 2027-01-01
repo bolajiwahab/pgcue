@@ -64,6 +64,19 @@ Role memberships and access privileges.
 | --- | --- |
 | [`privileges.role_memberships`](privileges/role_memberships.md) | Lists direct role membership grants and their options. |
 
+## Progress reporting { #progress }
+
+Live progress of database maintenance, index builds, bulk copies, and base backups.
+
+| Check | What it does |
+| --- | --- |
+| [`progress.analyze`](progress/analyze.md) | Shows the phase and progress of analyze operations in the connected database. |
+| [`progress.basebackup`](progress/basebackup.md) | Shows progress of physical base backups being streamed from the server. |
+| [`progress.copy`](progress/copy.md) | Shows rows and bytes processed by running COPY operations in the connected database. |
+| [`progress.index_build`](progress/index_build.md) | Shows the phase and progress of CREATE INDEX and REINDEX operations in the connected database. |
+| [`progress.table_rewrite`](progress/table_rewrite.md) | Shows the progress of CLUSTER, VACUUM FULL, and REPACK operations in the connected database. |
+| [`progress.vacuum`](progress/vacuum.md) | Shows the phase and progress of running vacuum operations in the connected database. |
+
 ## Replication { #replication }
 
 Replication slots, standby replay, and logical replication publications and subscriptions.

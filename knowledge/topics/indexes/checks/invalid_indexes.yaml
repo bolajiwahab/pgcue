@@ -15,6 +15,7 @@ guidance:
       be maintained during writes.
     - A partitioned index may be invalid until the indexes of all its partitions are attached.
   related:
+    - progress.index_build
     - indexes.unused_indexes
     - storage.index_size
 columns:

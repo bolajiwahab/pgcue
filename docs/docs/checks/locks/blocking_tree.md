@@ -48,6 +48,7 @@ Current state at execution time.
 | `database_name` | Database of the session or prepared transaction. |
 | `application_name` | Client-supplied application name. NULL for a prepared transaction, which has no session. |
 | `user_name` | PostgreSQL role of the session or prepared transaction owner. |
+| `client_address` | Client IP address of the session. NULL for local socket connections or prepared transactions. |
 | `query` | Most recently observed statement in the session. NULL for a prepared transaction. |
 
 

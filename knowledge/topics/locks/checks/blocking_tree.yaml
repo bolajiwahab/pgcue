@@ -90,6 +90,8 @@ columns:
       Client-supplied application name. NULL for a prepared transaction, which has no session.
   - name: user_name
     description: PostgreSQL role of the session or prepared transaction owner.
+  - name: client_address
+    description: Client IP address of the session. NULL for local socket connections or prepared transactions.
   - name: query
     description: Most recently observed statement in the session. NULL for a prepared transaction.
 parameters:
@@ -219,13 +221,15 @@ sql:
                THEN x.database
                ELSE a.datname
              END AS database_name
-           , CASE WHEN a.pid IS NOT NULL
-               THEN COALESCE(NULLIF(a.application_name, ''), 'NOT_SET')
+           , CASE WHEN a.application_name = ''
+               THEN 'NOT_SET'
+               ELSE a.application_name
              END AS application_name
            , CASE WHEN t.pid = 0
                THEN x.owner
                ELSE a.usename
              END AS user_name
+           , a.client_addr AS client_address
            , a.query
         FROM chain AS t
         LEFT JOIN displayed_blockers AS e

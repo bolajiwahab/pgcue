@@ -1,0 +1,16 @@
+---
+name: Progress reporting
+description: Live progress of database maintenance, index builds, bulk copies, and base backups.
+overview: |-
+  PostgreSQL reports progress for operations such as vacuum, analyze, index creation,
+  table rewrites, COPY, and physical base backups. Use these checks to see what the
+  operation is doing, how much work it has completed, and whether it is waiting.
+
+  Maintenance progress counters refer to individual phases of an operation. Use locks.blocking_tree
+  when an operation is waiting for locks.
+key_concepts:
+  - Progress is visible while the operation is running.
+  - Phase positions identify the current stage. Operations can repeat or skip phases.
+  - Phase percentages describe work within a phase. COPY and base backup use the known or estimated total size.
+  - Some operations do not know the total amount of work in advance.
+  - Table-level progress checks report operations in the connected database.

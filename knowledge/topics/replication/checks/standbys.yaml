@@ -66,7 +66,10 @@ sql:
                  END AS lsn
       )
       SELECT r.pid
-           , COALESCE(NULLIF(r.application_name, ''), 'NOT_SET') AS application_name
+           , CASE WHEN r.application_name = ''
+               THEN 'NOT_SET'
+               ELSE r.application_name
+             END AS application_name
            -- Physical WAL senders are not connected to a specific database.
            , CASE WHEN a.datid IS NULL THEN 'physical' ELSE 'logical' END AS replication_type
            , r.usename AS user_name
