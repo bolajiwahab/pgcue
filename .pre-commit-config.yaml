@@ -62,7 +62,7 @@ repos:
         name: Lint Dockerfiles
         language: docker_image
         entry: >-
-          ghcr.io/hadolint/hadolint:v2.18.0@sha256:e4093683fae651e75680fc691340cc9c1b800f207c9f7a87e60d25658bd8ae57
+          ghcr.io/hadolint/hadolint:v2.20.0@sha256:7e7f666cce0dbb21a0e4b0fea3de46ad2bb721202c45ec6653412292fce94d42
           hadolint
         types: [dockerfile]
 
