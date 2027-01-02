@@ -4,8 +4,8 @@ go 1.27
 
 require (
 	github.com/creack/pty v1.1.24
-	github.com/jackc/pgx/v5 v5.13.0
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/jackc/pgx/v5 v5.14.0
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.49.0
